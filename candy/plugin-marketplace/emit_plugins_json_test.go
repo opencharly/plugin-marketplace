@@ -17,7 +17,7 @@ func mcpFamily(name string, servers ...spec.MarketplaceMCPServer) family {
 
 func TestIsPublicURL(t *testing.T) {
 	for u, want := range map[string]bool{
-		"https://mcp.deepwiki.com/mcp":      true,
+		"https://mcp.example.com/mcp":       true,
 		"http://example.org:8080/mcp":       true,
 		"http://localhost:18765/mcp":        false,
 		"http://LOCALHOST:8888/mcp":         false,
@@ -36,7 +36,7 @@ func TestIsPublicURL(t *testing.T) {
 }
 
 func TestEmitPluginsJSONPublicMCPOnly(t *testing.T) {
-	public := spec.MarketplaceMCPServer{Name: "deepwiki", Type: "http", Url: "https://mcp.deepwiki.com/mcp"}
+	public := spec.MarketplaceMCPServer{Name: "public", Type: "http", Url: "https://mcp.example.com/mcp"}
 	local := spec.MarketplaceMCPServer{Name: "jupyter", Type: "http", Url: "http://localhost:8888/mcp"}
 	em := emissions{}
 	emitPluginsJSON(em, []family{
@@ -60,7 +60,7 @@ func TestEmitPluginsJSONPublicMCPOnly(t *testing.T) {
 
 	// A mixed family keeps the public server and drops the local one.
 	mixed := string(em["plugins/mixed/.mcp.json"])
-	if !strings.Contains(mixed, "https://mcp.deepwiki.com/mcp") {
+	if !strings.Contains(mixed, "https://mcp.example.com/mcp") {
 		t.Errorf("mixed: the public server is missing: %s", mixed)
 	}
 	if strings.Contains(mixed, "localhost") || strings.Contains(mixed, "jupyter") {
