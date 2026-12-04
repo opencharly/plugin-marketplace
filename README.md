@@ -110,7 +110,7 @@ plan).
   (with the `var:` `MARKETPLACE_REPO` / `MARKETPLACE_REF` pins).
 - `charly.yml` — the root project manifest (`discover: candy`, `defaults:`) plus
   the `marketplace-app` box and `check-marketplace` bed.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
 
