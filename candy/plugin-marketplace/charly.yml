@@ -34,7 +34,7 @@ plugin-marketplace:
             reverse channel — which is what makes the out-of-process placement free here (the same
             property that lets `charly docs` and `charly migrate` run in either placement).
 
-            HAND-AUTHORED, NEVER TOUCHED (in the marketplace repo): README.md, CHANGELOG/,
+            HAND-AUTHORED, NEVER TOUCHED (in the marketplace repo): README.md,
             CLAUDE.md, LICENSE, scripts/squash_body.py, kimi-user-config.toml, and the hand-owned
             keys of .claude/settings.json (permissions, env, teammateMode, …).
         plugin:
