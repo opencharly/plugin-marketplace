@@ -58,11 +58,13 @@ func removeEmptyTree(dir string) {
 	_ = os.Remove(dir) // only succeeds when empty
 }
 
-// familyDirs lists the family directories present under outDir: a top-level dir carrying the
-// generated corpus shape (a skills/, agents/, .claude-plugin/ or .codex-plugin/ entry). The
-// emission set is the declared families; a dir the emission no longer declares is scanned too,
-// so a removed family's generated artifacts are pruned (generate) or reported (drift) rather
-// than left as orphans.
+// familyDirs lists the corpus family directories present under outDir: a top-level dir
+// carrying the generated plugin manifest (`.claude-plugin/plugin.json` or
+// `.codex-plugin/plugin.json`), the artifact the generator writes for every emitted family.
+// A source tree with a `skills/` but no manifest is NOT a corpus family and is never
+// touched. The emission set is the declared families; a dir the emission no longer declares
+// is scanned too, so a removed family's generated artifacts are pruned (generate) or
+// reported (drift) rather than left as orphans.
 func familyDirs(outDir string) ([]string, error) {
 	entries, err := os.ReadDir(outDir)
 	if err != nil {
@@ -76,8 +78,8 @@ func familyDirs(outDir string) ([]string, error) {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		for _, sub := range []string{"skills", "agents", ".claude-plugin", ".codex-plugin"} {
-			if _, err := os.Stat(filepath.Join(outDir, e.Name(), sub)); err == nil {
+		for _, dir := range []string{".claude-plugin", ".codex-plugin"} {
+			if _, err := os.Stat(filepath.Join(outDir, e.Name(), dir, "plugin.json")); err == nil {
 				names = append(names, e.Name())
 				break
 			}
