@@ -28,13 +28,13 @@ func generate(root, out string) error {
 		return err
 	}
 	em := buildEmissions(ks, families)
-	if err := pruneGenerated(root, out, families, ks); err != nil {
+	if err := pruneGenerated(out); err != nil {
 		return fmt.Errorf("prune generated: %w", err)
 	}
 	if err := em.writeAll(root, out); err != nil {
 		return fmt.Errorf("write generated: %w", err)
 	}
-	report(out, em, families)
+	report(em, families)
 	return nil
 }
 
@@ -74,8 +74,8 @@ func drift(root, out string) error {
 	for rel := range em {
 		want := em[rel]
 		base, target := root, rel
-		if strings.HasPrefix(rel, corpusPrefix) {
-			base, target = out, strings.TrimPrefix(rel, corpusPrefix)
+		if rest, ok := strings.CutPrefix(rel, corpusPrefix); ok {
+			base, target = out, rest
 		}
 		got, err := readOnDisk(base, target)
 		if err != nil {
@@ -87,7 +87,7 @@ func drift(root, out string) error {
 	}
 	// Files that are currently generated (header/known-path) but absent from the emissions map
 	// are stale orphans — report them too (a removed source entity must disappear).
-	scanned, err := scanGenerated(root, out, families, ks)
+	scanned, err := scanGenerated(out)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func drift(root, out string) error {
 
 // report prints a short summary of what was emitted. Corpus paths are shown as the marketplace
 // root sees them (the plugins/ prefix stripped).
-func report(out string, em emissions, families []family) {
+func report(em emissions, families []family) {
 	fmt.Printf("marketplace generate: wrote %d artifact(s) across %d family(ies)\n", len(em), len(families))
 	var paths []string
 	for rel := range em {

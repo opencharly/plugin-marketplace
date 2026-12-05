@@ -37,8 +37,8 @@ const corpusPrefix = "plugins/"
 func (em emissions) writeAll(root, out string) error {
 	for rel, b := range em {
 		base, target := root, rel
-		if strings.HasPrefix(rel, corpusPrefix) {
-			base, target = out, strings.TrimPrefix(rel, corpusPrefix)
+		if rest, ok := strings.CutPrefix(rel, corpusPrefix); ok {
+			base, target = out, rest
 		}
 		path := filepath.Join(base, filepath.FromSlash(target))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
