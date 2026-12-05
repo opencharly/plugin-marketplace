@@ -9,7 +9,7 @@ import (
 
 // TestBuildModelRejectsFamilyWithNoContent is the reverse direction of the family contract:
 // a declared family that publishes no skill and no agent is a dead registry entry, and the
-// model fails closed naming it (opencharly/pod-charly-hooks#25).
+// model fails closed naming it.
 func TestBuildModelRejectsFamilyWithNoContent(t *testing.T) {
 	ks := &kindSet{
 		Marketplace: &spec.Marketplace{Families: map[string]spec.MarketplaceFamily{

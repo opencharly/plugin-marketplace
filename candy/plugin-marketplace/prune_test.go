@@ -8,7 +8,7 @@ import (
 
 // TestPruneRemovesUndeclaredFamilyArtifacts proves the widened boundary: a family dir the
 // emission no longer declares has its generated artifacts scanned and removed, while the
-// hand-authored README beside them survives (opencharly/pod-charly-hooks#25).
+// hand-authored README beside them survives.
 func TestPruneRemovesUndeclaredFamilyArtifacts(t *testing.T) {
 	out := t.TempDir()
 	write := func(rel, content string) {
