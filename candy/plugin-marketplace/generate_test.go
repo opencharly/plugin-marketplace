@@ -299,16 +299,38 @@ func TestGeneratePrunesRemovedSkill(t *testing.T) {
 	if err := generate(dir, filepath.Join(dir, "plugins")); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-	// Remove the postgresql skill from the fixture — the SKILL.md must disappear.
+	// Remove the postgresql skill from the fixture — the SKILL.md must disappear. The family
+	// then publishes nothing, which the reverse check refuses, so the retirement drops the
+	// family from the map too.
 	path := filepath.Join(dir, "candy", "postgresql", "charly.yml")
 	if err := os.WriteFile(path, []byte(strings.ReplaceAll(fixturePostgres, fixtureSkillBlock, "")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mp := filepath.Join(dir, "candy", "charly-marketplace", "charly.yml")
+	cur, err := os.ReadFile(mp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := `            infrastructure:
+                category: images
+                description: Infrastructure services.
+                keywords: [postgresql, infra]
+                profiles: [user]
+`
+	if !strings.Contains(string(cur), dead) {
+		t.Fatalf("fixture no longer carries the infrastructure family:\n%s", string(cur))
+	}
+	if err := os.WriteFile(mp, []byte(strings.Replace(string(cur), dead, "", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := generate(dir, filepath.Join(dir, "plugins")); err != nil {
 		t.Fatalf("regenerate after skill removal: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "plugins", "charly-infrastructure", "skills", "postgresql", "SKILL.md")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "plugins", "infrastructure", "skills", "postgresql", "SKILL.md")); !os.IsNotExist(err) {
 		t.Fatalf("removed skill's SKILL.md must be pruned (err=%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "plugins", "infrastructure")); !os.IsNotExist(err) {
+		t.Fatalf("the emptied family dir must be pruned (err=%v)", err)
 	}
 }
 

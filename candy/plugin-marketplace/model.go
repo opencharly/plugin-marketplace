@@ -9,8 +9,10 @@ import (
 
 // model.go — the family aggregation. The marketplace entity's `families:` map declares every
 // plugin family (the plugins/ directory name); each skill's `family:` field routes it into one.
-// A skill referencing an undeclared family is a HARD error (fail-closed — the marketplace
-// entity is the single family registry, so a typo'd family cannot silently drop a skill).
+// Both directions of the contract fail closed: a skill referencing an undeclared family is a
+// HARD error (the marketplace entity is the single family registry, so a typo'd family cannot
+// silently drop a skill), and a declared family that publishes no skill and no agent is a HARD
+// error too (the map cannot carry a dead entry a retirement left behind).
 
 // family is one marketplace plugin family: its declared metadata + the skills it owns.
 type family struct {
@@ -33,6 +35,15 @@ func buildModel(ks *kindSet) ([]family, error) {
 			return nil, fmt.Errorf("skill %q declares family %q which the marketplace entity does not declare (add it to the marketplace `families:` map)", s.Name, s.Family)
 		}
 		f.Skills = append(f.Skills, s)
+	}
+	// The reverse direction of the same contract: a declared family that publishes nothing is a
+	// dead registry entry. Agents are skills of type "agent", so a family with zero skills has
+	// no agent either. Fail closed, naming the family, so a retirement cannot leave an entry
+	// nothing publishes.
+	for _, f := range byName {
+		if len(f.Skills) == 0 {
+			return nil, fmt.Errorf("marketplace family %q publishes no skill and no agent (remove it from the `families:` map, or add its content)", f.Name)
+		}
 	}
 	families := make([]family, 0, len(byName))
 	for _, f := range byName {

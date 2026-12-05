@@ -17,6 +17,18 @@ owning repo's file, so neither is edited in the corpus.
 pins for every standalone candy repo that owns `skill:`/`hook:`/`marketplace:` entities. It
 is the ONE generation input — change a skill at its SOURCE, never the generated copy.
 
+## The family registry holds in both directions
+
+The marketplace entity's `families:` map is the single family registry, and the generator
+enforces it both ways: a skill whose `family:` is not declared fails the generation, and a
+declared family that publishes no skill and no agent fails it too — a retirement must remove
+the map entry in the same change. The generated-artifact boundary reads the family dirs from
+disk (a family is a dir carrying the generated `.claude-plugin/plugin.json`), so a family the
+emission no longer declares has its generated manifests and markdown pruned by `generate` and
+reported stale by `drift`, instead of being left as an orphan. A hand-authored file beside
+them (a family `README.md`) carries no generated banner and is preserved, so a full family
+retirement deletes it by hand.
+
 ## The ownership split (post cutover)
 
 The charly repo owns NO skill: entities (its candy/ dir was emptied by the de-submodule
