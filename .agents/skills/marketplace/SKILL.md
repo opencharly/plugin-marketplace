@@ -40,7 +40,7 @@ or `<owning repo>/.agents/agents/<name>.md` for a sub-agent definition — while
 beside it carries only routing (`family`/`owner`/`triggers`). Then the marketplace refs list is bumped
 and the corpus regenerated. Never hand-edit a generated SKILL.md or a marketplace family dir. The
 authoring contract — the file's shape, the routing-only node, the prohibition on an image `owner:` — is
-`/charly-internals:guidance` (`references/skill-standard.md`); it is not restated here. The generator
+`/charly-internals:guidance`, in the skill standard its procedure loads at step 2; it is not restated here. The generator
 fails hard on an inline body that disagrees with its file.
 
 ## Regeneration
