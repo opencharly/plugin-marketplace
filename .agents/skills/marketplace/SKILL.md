@@ -134,8 +134,8 @@ then read its `SKILL.md` by path when it is absent from the session listing.
 
 Claude Code clones the marketplace as `charly-plugins`; Codex registers it with
 `codex plugin marketplace add opencharly/marketplace` and installs entries with
-`codex plugin add <plugin-name>@charly-plugins`; kimi installs it as one plugin; pi installs it as a git package
-(`.pi/pi-claude-marketplace/` + state.json with commit-SHA versioning). Updating the
+`codex plugin add <plugin-name>@charly-plugins`; kimi installs it as one plugin; pi installs it as a git package, checking the
+pinned ref out under `.pi/git/<host>/<owner>/<repo>/` (a cache that lists whatever that ref carries). Updating the
 marketplace repo is NOT updating an installed plugin: each harness caches per committed
 state, so a landed fix stays invisible until the harness refreshes its marketplace and
 re-installs the plugin at scope.
