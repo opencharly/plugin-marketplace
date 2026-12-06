@@ -24,7 +24,7 @@ Canonical files:
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
-## Load these skills first (R0)
+## Load these skills first (C0)
 
 - `/charly-internals:marketplace` — how the skill/marketplace corpus is
   generated, refreshed, and consumed (the ownership split, the regeneration
@@ -43,7 +43,7 @@ Canonical files:
 - The merge gate is the **org-wide** `charly/pr-validator` (required check
   `validate / validate`, defined in `opencharly/.github`); this repo has **no**
   per-repo candy gate.
-- The R10 witness is the `check-marketplace` bed in the root `charly.yml`.
+- The witness for this repo's generation is the `check-marketplace` bed in the root `charly.yml`.
 
 ## Modify this repo
 
