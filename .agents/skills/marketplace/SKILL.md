@@ -98,6 +98,8 @@ in a harness.
 
 ## References
 
+- `references/cold-read.md` — the tasks a fresh reader runs against this page before a change
+  lands.
 - `/charly-internals:guidance` — authoring a skill: the file's shape, the routing-only node,
   the prohibition on an image `owner:`.
 - `/charly-internals:git-workflow` — PR-only landing and CalVer tags for the owning repos.
