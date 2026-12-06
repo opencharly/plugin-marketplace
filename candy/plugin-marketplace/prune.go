@@ -13,7 +13,7 @@ import (
 // (<out>/<family>/skills + agents) and the known JSON paths (per-family plugin.json/.mcp.json +
 // the marketplace root manifests). The boundary is content (the header) for markdown and
 // known-path + existence for JSON — never location inference.
-// Hand-authored files (README.md, LICENSE, scripts/, kimi-user-config.toml) carry no
+// Hand-authored files (README.md, LICENSE, scripts/) carry no
 // header and sit outside the known paths, so they are preserved. `generate` deletes the scanned
 // set before writing; `drift` flags a scanned path absent from the emissions map as stale.
 //
@@ -138,7 +138,6 @@ func scanGenerated(outDir string) ([]string, error) {
 	}
 	addCorpus("plugins/.claude-plugin/marketplace.json")
 	addCorpus("plugins/.agents/plugins/marketplace.json")
-	addCorpus("plugins/kimi.plugin.json")
 	addCorpus("plugins/package.json")
 	addCorpus("plugins/profiles.json")
 	addCorpus("plugins/DISPATCHER.md")

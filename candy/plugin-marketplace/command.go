@@ -18,7 +18,7 @@ type marketplaceCLI struct {
 
 // generateCmd renders every generated artifact: the marketplace corpus into --out (the
 // standalone opencharly/marketplace repo root — skills, agents, the per-family manifests, the
-// Claude/Codex/kimi/pi catalogs, profiles.json). --root is the repo root
+// Claude/Codex/pi catalogs, profiles.json). --root is the repo root
 // that holds the ONE generation input (the refs list, candy/charly-marketplace/charly.yml); for
 // the corpus that is the corpus checkout itself, so both flags name it. It rewrites the
 // generated trees wholesale after pruning by the DO-NOT-EDIT header, so a deleted source entity

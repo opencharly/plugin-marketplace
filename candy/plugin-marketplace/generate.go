@@ -50,7 +50,7 @@ func buildEmissions(ks *kindSet, families []family) emissions {
 	emitSkills(em, families)
 	emitPluginsJSON(em, families)
 	emitMarketplace(em, ks, families)
-	emitCatalogs(em, ks, families)
+	emitCatalogs(em, ks)
 	emitDispatcher(em, families)
 	emitOpencodeIndex(em, ks, families)
 	return em
