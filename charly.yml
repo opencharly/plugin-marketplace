@@ -9,7 +9,7 @@
 # applies, and the STOCK `charly box validate` step starts working with no workflow
 # change. Besides telling charly where to look, this file's ONLY own declarations are
 # the corpus R10 bed below (`marketplace-app` + `check-marketplace`).
-defaults:
+default:
     platform:
         - linux/amd64
     tag: auto
