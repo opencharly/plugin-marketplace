@@ -138,7 +138,6 @@ func scanGenerated(outDir string) ([]string, error) {
 	}
 	addCorpus("plugins/.claude-plugin/marketplace.json")
 	addCorpus("plugins/.agents/plugins/marketplace.json")
-	addCorpus("plugins/kimi.plugin.json")
 	addCorpus("plugins/package.json")
 	addCorpus("plugins/profiles.json")
 	addCorpus("plugins/DISPATCHER.md")

@@ -166,8 +166,11 @@ func TestGenerateThenDriftIsClean(t *testing.T) {
 	assertFile(t, dir, "plugins/.claude-plugin/marketplace.json", "charly-plugins", "charly-core")
 	assertFile(t, dir, "plugins/profiles.json", "charly-infrastructure")
 	assertFile(t, dir, "plugins/.agents/plugins/marketplace.json", "charly-plugins", "./core", "INSTALLED_BY_DEFAULT")
-	assertFile(t, dir, "plugins/kimi.plugin.json", `"name": "charly"`, "./core/skills", "./infrastructure/skills")
 	assertFile(t, dir, "plugins/package.json", "opencharly-marketplace", "pi-package", "./*/skills")
+	// The Kimi plugin manifest is not emitted: Kimi is not a supported harness.
+	if _, err := os.Stat(filepath.Join(dir, "plugins/kimi.plugin.json")); !os.IsNotExist(err) {
+		t.Fatalf("plugins/kimi.plugin.json must not be emitted (stat err = %v)", err)
+	}
 	// The R0 dispatcher projection: every skill entity with `triggers:` contributes one row
 	// pointing at its canonical `/charly-<family>:<name>` reference. The fixture carries the
 	// markers hand-written in CLAUDE.md (an INPUT the generator must not touch) and the
@@ -391,7 +394,6 @@ func TestGenerateSplitOut(t *testing.T) {
 	assertFile(t, out, "infrastructure/.claude-plugin/plugin.json", "charly-infrastructure")
 	assertFile(t, out, ".claude-plugin/marketplace.json", "charly-plugins")
 	assertFile(t, out, ".agents/plugins/marketplace.json", "./core")
-	assertFile(t, out, "kimi.plugin.json", `"name": "charly"`)
 	assertFile(t, out, "package.json", "opencharly-marketplace")
 	assertFile(t, out, "profiles.json", "charly-infrastructure")
 	assertFile(t, out, "DISPATCHER.md", dispatcherBegin,
