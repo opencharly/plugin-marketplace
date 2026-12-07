@@ -10,15 +10,7 @@
 # change. Besides telling charly where to look, this file's ONLY own declarations are
 # the corpus R10 bed below (`marketplace-app` + `check-marketplace`).
 default:
-    platform:
-        - linux/amd64
-    tag: auto
-    registry: ghcr.io/opencharly
-    build:
-        - rpm
-    merge:
-        auto: false
-        max_mb: 128
+    image_registry: ghcr.io/opencharly
 discover:
     - path: candy
       recursive: true
@@ -41,6 +33,13 @@ discover:
 marketplace-app:
     candy:
         base: quay.io/fedora/fedora:43
+        platform:
+            - linux/amd64
+        build:
+            - rpm
+        merge:
+            auto: false
+            max_mb: 128
         description: |-
             The marketplace-corpus box: a minimal Fedora base composing the local
             plugin-marketplace candy, whose plan: clones the published
