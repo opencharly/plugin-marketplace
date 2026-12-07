@@ -48,6 +48,10 @@ in a harness.
    Code, Codex, OpenCode, pi and the DeepSeek Harness — keeps its own cached copy; the
    mechanisms are `/charly-internals:harness`'s. A landed fix stays invisible until that
    harness refreshes its cache and re-installs the plugin in the scope it uses.
+7. **This repo's `README.md` lists what `generate` emits, and moves with it.** The artifact
+   list names the two catalogs, the pi package and `profiles.json`. Removing or renaming an
+   emitter updates that list in the same change: a README naming an artifact the generator no
+   longer writes is a present-state defect, and a reader installs what it says.
 
 ## The procedure
 
