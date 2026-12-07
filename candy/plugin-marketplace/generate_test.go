@@ -167,9 +167,7 @@ func TestGenerateThenDriftIsClean(t *testing.T) {
 	assertFile(t, dir, "plugins/profiles.json", "charly-infrastructure")
 	assertFile(t, dir, "plugins/.agents/plugins/marketplace.json", "charly-plugins", "./core", "INSTALLED_BY_DEFAULT")
 	assertFile(t, dir, "plugins/package.json", "opencharly-marketplace", "pi-package", "./*/skills")
-	// The Kimi plugin manifest is NOT emitted: Kimi is not a supported harness
-	// (opencharly/opencharly#1440). This assertion fails on the base tree, where the
-	// emitter still writes it.
+	// The Kimi plugin manifest is not emitted: Kimi is not a supported harness.
 	if _, err := os.Stat(filepath.Join(dir, "plugins/kimi.plugin.json")); !os.IsNotExist(err) {
 		t.Fatalf("plugins/kimi.plugin.json must not be emitted (stat err = %v)", err)
 	}

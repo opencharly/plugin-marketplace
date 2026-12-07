@@ -9,9 +9,8 @@ plugin-marketplace:
             SKILL.md + references/*.md, <family>/agents/*.md, per-family .claude-plugin/plugin.json
             + .codex-plugin/plugin.json + .mcp.json (public MCP servers only — a localhost server a pod
             serves is never wired in), .claude-plugin/marketplace.json (Claude Code /
-            Cursor), .agents/plugins/marketplace.json (Codex / the AGENTS framework), kimi.plugin.json
-            (Kimi — the whole marketplace is one plugin), package.json (pi — the whole marketplace
-            is one pi package), profiles.json. --root is NOT a second
+            Cursor), .agents/plugins/marketplace.json (Codex / the AGENTS framework), package.json
+            (pi — the whole marketplace is one pi package), profiles.json. --root is NOT a second
             destination: it is the repo root that holds the ONE generation input (the refs list,
             `candy/charly-marketplace/charly.yml`), so both flags name the corpus checkout.
             `charly marketplace drift` is the fail-closed no-op gate: it regenerates in memory and
@@ -131,8 +130,8 @@ plugin-marketplace:
                     assert p["policy"]["installation"]=="INSTALLED_BY_DEFAULT"
                 print("INSTALLED_BY_DEFAULT: %d plugins" % len(m["plugins"]))'
 
-            - check: the kimi + pi manifests ship at the marketplace root (the whole marketplace is one kimi plugin and one pi package)
-              id: marketplace-kimi-pi-manifests
+            - check: the pi manifest ships at the marketplace root (the whole marketplace is one pi package)
+              id: marketplace-pi-manifest
               exit_status: 0
               stdout:
                 - contains: pi-package
@@ -140,11 +139,9 @@ plugin-marketplace:
                 - build
                 - runtime
               command: |
-                test -f /srv/marketplace/kimi.plugin.json
                 test -f /srv/marketplace/package.json
                 grep -q pi-package /srv/marketplace/package.json
-                python3 -c 'import json; m=json.load(open("/srv/marketplace/kimi.plugin.json")); assert m["skills"]'
-                echo "pi-package + kimi manifests present"
+                echo "pi-package manifest present"
 
             - check: a baked corpus skill carries the generator header and the two-key frontmatter contract (the ai.opencharly.skill label the generator bakes)
               id: marketplace-baked-skill
