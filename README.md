@@ -13,9 +13,8 @@ standalone `opencharly/marketplace` repo's corpus: `<family>/skills/*/SKILL.md`
 only: a declared server on a local host, which a charly pod serves while it runs, is never
 wired into the static config), the
 Claude Code / Cursor `.claude-plugin/marketplace.json`, the Codex / AGENTS
-`.agents/plugins/marketplace.json`, `kimi.plugin.json` (the whole marketplace is
-one plugin), `package.json` (pi — the whole marketplace is one pi package),
-`profiles.json`.
+`.agents/plugins/marketplace.json`, `package.json` (pi — the whole marketplace
+is one pi package), `profiles.json`.
 
 ## What it provides
 

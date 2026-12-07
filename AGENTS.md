@@ -4,7 +4,7 @@ Standalone plugin repo for the marketplace-corpus generator
 (`command:marketplace`). The plugin is a Go module at
 `candy/plugin-marketplace/` (module path
 `github.com/opencharly/plugin-marketplace/candy/plugin-marketplace`); the root
-`charly.yml` declares `discover: candy`, `defaults:`, the `marketplace-app` box,
+`charly.yml` declares `discover: candy`, `default:`, the `marketplace-app` box,
 and the `check-marketplace` disposable bed.
 
 Canonical files:
@@ -19,7 +19,7 @@ Canonical files:
 - `candy/plugin-marketplace/` — the Go source: `plugin.go`, `command.go`,
   `generate.go`, `emit*.go`, `model.go`, `prune.go`, `readkinds.go`,
   `resolve.go`, `schema/marketplace.cue`, `cmd/serve/main.go`.
-- `charly.yml` — the root manifest (`discover: candy`, `defaults:`) + the
+- `charly.yml` — the root manifest (`discover: candy`, `default:`) + the
   `marketplace-app` box and `check-marketplace` bed.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
