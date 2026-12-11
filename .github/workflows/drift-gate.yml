@@ -92,7 +92,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
         with:
           repository: opencharly/charly
-          ref: v2026.296.2116
+          ref: v2026.344.0026
           path: .ci/charly
           persist-credentials: false
 
