@@ -59,7 +59,8 @@ concurrency:
 jobs:
   drift:
     name: drift
-    runs-on: ubuntu-latest
+    # The org's self-hosted fleet; push and dispatch only, so no fork code reaches it.
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'opencharly-ubuntu' }}
     # The drift resolves EVERY corpus source (the refs list names ~1200 repos at
     # pinned versions) before it compares a single byte: measured 11m48s in the
     # marketplace repo's own deploy workflow, ~12m locally from cold.  The bound
@@ -99,6 +100,9 @@ jobs:
         with:
           go-version-file: .ci/charly/charly/go.mod
           cache-dependency-path: .ci/charly/charly/go.sum
+          # The fleet runners keep their module cache; setup-go's archive of a persistent
+          # runner's whole Go cache fills the disk.
+          cache: false
 
       - name: Build the charly host
         run: |
