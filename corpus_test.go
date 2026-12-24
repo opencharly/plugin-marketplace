@@ -1,0 +1,241 @@
+package marketplace
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/opencharly/sdk/plugintest"
+	"github.com/opencharly/spec/spec"
+)
+
+// load is a load a corpus is written from: its nodes, and the text of each file by its digest.
+type load struct {
+	nodes spec.NodeSet
+	text  map[spec.Digest]string
+}
+
+func (l load) content(digest spec.Digest) (string, error) {
+	text, ok := l.text[digest]
+	if !ok {
+		return "", fmt.Errorf("the store has no %s", digest)
+	}
+	return text, nil
+}
+
+// add puts a node with its files into the load.
+func (l load) add(t *testing.T, name, kind, body string, files map[string]string) {
+	t.Helper()
+	node := spec.LoadNode{Kind: spec.Word(kind), File: map[string]spec.Digest{}}
+	if err := json.Unmarshal([]byte(body), &node.Body); err != nil {
+		t.Fatal(err)
+	}
+	for at, text := range files {
+		digest := spec.Digest(name + " " + at)
+		node.File[at], l.text[digest] = digest, text
+	}
+	l.nodes[name] = node
+}
+
+func (l load) skill(t *testing.T, name, family, moniker, text string) {
+	t.Helper()
+	at := "s/" + moniker + "/SKILL.md"
+	l.add(t, name, "skill", fmt.Sprintf(`{"description": "d", "family": %q, "location": %q, "trigger": ["a | b"]}`, family, at),
+		map[string]string{at: "---\nname: " + moniker + "\n---\n\n" + text + "\n"})
+}
+
+const market = `{
+	"description": "d", "caption": "Shop", "imprint": "shop", "keeper": "k", "codebase": "o/shop", "license": "MIT",
+	"settings": {"enabled_family": ["build"]},
+	"family": {
+		"build": {"bundle": "shop-build", "category": "development", "profile": ["user"],
+			"mcp_server": {"one": {"command": "charly", "arg": ["mcp"]}, "two": {"url": "https://example.org/mcp"}},
+			"server": {"three": {"argv": ["tool", "serve"]}}},
+		"core": {"bundle": "shop-core", "category": "development"}
+	}
+}`
+
+// newLoad is a shop with one skill of its own and one of a project it imports.
+func newLoad(t *testing.T) load {
+	t.Helper()
+	l := load{spec.NodeSet{}, map[spec.Digest]string{}}
+	l.add(t, "shop", "marketplace", market, nil)
+	l.skill(t, "own-skill", "core", "own", "Own.")
+	l.skill(t, "box.new-skill", "build", "new", "New.")
+	return l
+}
+
+func TestACorpusHasTheSkillsOfTheProjectAndOfItsImports(t *testing.T) {
+	l := newLoad(t)
+	l.skill(t, "mid.box.new-skill", "build", "new", "An earlier text.")
+	l.skill(t, "mid.box.old-skill", "gone", "old", "Of a family this marketplace does not have.")
+	l.add(t, "mid.shop", "marketplace", market, nil)
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", ".well-known/skills/index.json", "DISPATCHER.md",
+		"build/.claude-plugin/plugin.json", "build/.codex-plugin/plugin.json", "build/.mcp.json", "build/skills/new/SKILL.md",
+		"core/.claude-plugin/plugin.json", "core/.codex-plugin/plugin.json", "core/skills/own/SKILL.md",
+		"package.json", "profiles.json",
+	}
+	if got := slices.Sorted(maps.Keys(files)); !slices.Equal(got, want) {
+		t.Errorf("the corpus has %q, want %q", got, want)
+	}
+	if got, want := files["build/skills/new/SKILL.md"], "---\nname: new\n---\n\n"+banner+"\n\nNew.\n"; got != want {
+		t.Errorf("the page is %q, want %q", got, want)
+	}
+	if got, want := files["DISPATCHER.md"], "| a   b | `/shop-build:new` |"; !strings.Contains(got, want) {
+		t.Errorf("the dispatcher has no %q: %s", want, got)
+	}
+}
+
+func TestTheManifestsSayWhatTheMarketplaceSays(t *testing.T) {
+	l := newLoad(t)
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ file, want string }{
+		{"build/.mcp.json", `"args": [ "mcp" ], "command": "charly"`},
+		{"build/.mcp.json", `"type": "http", "url": "https://example.org/mcp"`},
+		{"build/.mcp.json", `"args": [ "serve" ], "command": "tool"`},
+		{"build/.claude-plugin/plugin.json", `"mcpServers": "./.mcp.json", "name": "shop-build", "repository": "https://github.com/o/shop"`},
+		{".claude-plugin/marketplace.json", `"name": "shop", "owner": { "name": "k" }`},
+		{".agents/plugins/marketplace.json", `"name": "shop-build", "policy": { "authentication": "ON_INSTALL", "installation": "INSTALLED_BY_DEFAULT" }`},
+		{".agents/plugins/marketplace.json", `"name": "shop-core", "policy": { "authentication": "ON_INSTALL", "installation": "AVAILABLE" }`},
+		{"profiles.json", `"container": [], "developer": [], "user": [ "shop-build" ]`},
+		{".well-known/skills/index.json", `{ "files": [ "SKILL.md" ], "name": "new" }`},
+	} {
+		if got := strings.Join(strings.Fields(files[test.file]), " "); !strings.Contains(got, test.want) {
+			t.Errorf("%s has no %s: %s", test.file, test.want, got)
+		}
+	}
+}
+
+func TestAPageBringsItsReferencesAndAnAgentItsModel(t *testing.T) {
+	l := newLoad(t)
+	l.add(t, "ref-skill", "skill", `{"description": "d", "family": "core", "location": "s/ref/SKILL.md"}`, map[string]string{
+		"s/ref/SKILL.md": "---\nname: ref\n---\nText.\n", "s/ref/references/more.md": "More.\n",
+	})
+	l.add(t, "judge", "skill", `{"description": "d", "family": "core", "location": "a/judge.md", "agent": {"tool": ["Bash", "Read"]}}`,
+		map[string]string{"a/judge.md": "---\nname: judge\n---\nJudge.\n"})
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := files["core/skills/ref/references/more.md"], banner+"\n\nMore.\n"; got != want {
+		t.Errorf("the reference is %q, want %q", got, want)
+	}
+	if got, want := files["core/agents/judge.md"], "---\nname: judge\nmodel: inherit\ntools: Bash, Read\n---\n\n"+banner+"\n\nJudge.\n"; got != want {
+		t.Errorf("the agent definition is %q, want %q", got, want)
+	}
+}
+
+func TestACorpusThatCannotBeWrittenIsAnError(t *testing.T) {
+	agent := `{"description": "d", "family": "core", "location": "a/judge.md", "agent": {}}`
+	for name, test := range map[string]struct {
+		change func(load)
+		want   string
+	}{
+		"two pages of one name": {func(l load) { l.skill(t, "mid.other", "build", "new", "x") },
+			"box.new-skill and mid.other are both build/skills/new/SKILL.md"},
+		"a family nobody declares":  {func(l load) { l.skill(t, "x", "gone", "x", "x") }, "x: the marketplace has no family gone"},
+		"a family without a page":   {func(l load) { delete(l.nodes, "own-skill") }, "the family core has no skill"},
+		"no marketplace":            {func(l load) { delete(l.nodes, "shop") }, "this one has 0"},
+		"two marketplaces":          {func(l load) { l.add(t, "store", "marketplace", market, nil) }, "this one has 2: shop, store"},
+		"a file core does not give": {func(l load) { delete(l.text, "own-skill s/own/SKILL.md") }, "the store has no"},
+		"a node without its file": {func(l load) { l.add(t, "judge", "skill", agent, nil) },
+			"judge: core gave no text for a/judge.md"},
+		"no frontmatter": {func(l load) { l.add(t, "judge", "skill", agent, map[string]string{"a/judge.md": "Judge."}) },
+			"a/judge.md has no frontmatter"},
+		"a model in the file": {func(l load) {
+			l.add(t, "judge", "skill", agent, map[string]string{"a/judge.md": "---\nmodel: x\n---\nJudge."})
+		}, `has "model:", which its node gives`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLoad(t)
+			test.change(l)
+			if _, err := newCorpus(l.nodes, l.content); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("the error is %v, want one with %q", err, test.want)
+			}
+		})
+	}
+}
+
+func TestARunWritesWhatDiffersAndRemovesWhatIsGone(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	run := func(written, removed int) {
+		t.Helper()
+		files, err := newCorpus(l.nodes, l.content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done, err := write(dir, files)
+		if err != nil || len(done.Written) != written || len(done.Removed) != removed {
+			t.Errorf("the run answers %+v and %v, want %d written and %d removed", done, err, written, removed)
+		}
+	}
+	run(13, 0)
+	run(0, 0)
+	l.skill(t, "more-skill", "core", "more", "More.")
+	run(3, 0) // the page, the index and the dispatcher
+	delete(l.nodes, "more-skill")
+	run(2, 1)
+	if _, err := os.Stat(filepath.Join(dir, "core/skills/more")); !os.IsNotExist(err) {
+		t.Errorf("the directory of the removed page: %v", err)
+	}
+}
+
+func TestAFileOfAPersonIsNeverTouched(t *testing.T) {
+	dir := t.TempDir()
+	at := filepath.Join(dir, "core/skills/own/SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l := newLoad(t)
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := write(dir, files); err == nil || !strings.Contains(err.Error(), "core/skills/own/SKILL.md is there and is not generated") {
+		t.Errorf("the error is %v", err)
+	}
+	if left, err := os.ReadDir(dir); err != nil || len(left) != 1 {
+		t.Errorf("a refused run left %v and %v", left, err)
+	}
+	if raw, err := os.ReadFile(at); err != nil || string(raw) != "mine" {
+		t.Errorf("the file is %q and %v", raw, err)
+	}
+}
+
+func TestTwoFamiliesNeverShareABundle(t *testing.T) {
+	plugin := plugintest.Start(t, "./cmd/serve", nil)
+	for bundle, want := range map[string]string{
+		"shop-core":  "",
+		"shop-build": `the families build, core all install as the bundle "shop-build" (D-VAL-28)`,
+	} {
+		node := spec.ValidateInput{Identity: "shop"}
+		body := strings.Replace(market, `"bundle": "shop-core"`, fmt.Sprintf(`"bundle": %q`, bundle), 1)
+		if err := json.Unmarshal([]byte(body), &node.Body); err != nil {
+			t.Fatal(err)
+		}
+		broken, failure := plugintest.Validate(t.Context(), t, plugin, "marketplace", node)
+		var got string
+		for _, one := range broken {
+			got += one.Message
+		}
+		if failure != "" || got != want {
+			t.Errorf("with the bundle %s: %q and %q, want %q", bundle, got, failure, want)
+		}
+	}
+}
