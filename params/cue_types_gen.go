@@ -47,7 +47,7 @@ type MarketplaceFamily struct {
 
 	Caption spec.Text `yaml:"caption,omitempty" json:"caption,omitempty"`
 
-	Category spec.SkillCategoryWord `yaml:"category,omitempty" json:"category"`
+	Category spec.SkillCategoryWord `yaml:"category,omitempty" json:"category,omitempty"`
 
 	Mcp_server map[string]McpServerRow `yaml:"mcp_server,omitempty" json:"mcp_server,omitempty"`
 

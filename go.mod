@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/alecthomas/kong v1.17.0
-	github.com/opencharly/sdk v0.2026357.242
-	github.com/opencharly/spec v0.2026357.2100
+	github.com/opencharly/sdk v0.2026360.2138
+	github.com/opencharly/spec v0.2026360.1737
 )
 
 require (
@@ -33,5 +33,3 @@ require (
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
-
-replace github.com/opencharly/spec => ../../node-core/spec
