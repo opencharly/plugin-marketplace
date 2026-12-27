@@ -28,7 +28,7 @@ type page struct {
 	reference map[string]string // the text of each file of its `references/`, by the file's name
 }
 
-// family is one family of the corpus, with its pages by moniker, the skills before the agent definitions.
+// family is one family of the corpus, with its pages by moniker.
 type family struct {
 	params.MarketplaceFamily
 	key   string
@@ -84,12 +84,7 @@ func newCorpus(nodes spec.NodeSet, content func(spec.Digest) (string, error)) (m
 		if len(f.pages) == 0 {
 			errs = append(errs, fmt.Errorf("the family %s has no skill and no agent definition", key))
 		}
-		slices.SortFunc(f.pages, func(a, b page) int {
-			if a.agent != b.agent {
-				return map[bool]int{false: -1, true: 1}[a.agent]
-			}
-			return cmp.Compare(a.moniker, b.moniker)
-		})
+		slices.SortFunc(f.pages, func(a, b page) int { return cmp.Compare(a.moniker, b.moniker) })
 		all = append(all, *f)
 	}
 	if err := errors.Join(errs...); err != nil {

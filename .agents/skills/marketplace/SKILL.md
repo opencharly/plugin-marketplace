@@ -45,9 +45,9 @@ project, and when a skill or an agent definition is missing or stale in a harnes
    git status --short
    ```
 
-   Another run right after it says `0 written, 0 removed`. A run that writes files when you changed nothing found a corpus
-   that did not match its sources: a page or a manifest was edited by hand, or somebody landed a source
-   without its pages. Commit what the run wrote.
+   Another run right after it says `0 written, 0 removed`. A run that writes files when you changed nothing finds a corpus
+   that does not match its sources: a page or a manifest differs from what the source says, or the corpus
+   lacks a source's pages. Commit what the run wrote.
 4. **Commit** the document and the corpus together.
 
 The last four rows below need steps 3 and 4 after the change.

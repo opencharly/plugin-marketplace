@@ -162,20 +162,14 @@ func oldServers(old any) map[string]any {
 	switch v := old.(type) {
 	case map[string]any:
 		for name, raw := range v {
-			entry, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
+			entry, _ := raw.(map[string]any)
 			if row, ok := serverRow(entry["url"], entry["command"], entry["args"]); ok {
 				rows[name] = row
 			}
 		}
 	case []any:
 		for _, item := range v {
-			entry, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
+			entry, _ := item.(map[string]any)
 			name, _ := entry["name"].(string)
 			if name == "" {
 				continue
@@ -193,29 +187,17 @@ func oldServers(old any) map[string]any {
 func serverRows(old map[string]any) map[string]any {
 	rows := map[string]any{}
 	for name, raw := range old {
-		entry, ok := raw.(map[string]any)
-		if !ok {
-			continue
+		entry, _ := raw.(map[string]any)
+		url, argv := entry["url"], entry["argv"]
+		if inner, ok := url.(map[string]any); ok {
+			url = inner["url"]
 		}
-		var url, command, args any
-		if u, ok := entry["url"]; ok {
-			if inner, ok := u.(map[string]any); ok {
-				url = inner["url"]
-			} else {
-				url = u
-			}
+		if inner, ok := argv.(map[string]any); ok {
+			argv = inner["argv"]
 		}
-		if a, ok := entry["argv"]; ok {
-			argv := a
-			if inner, ok := a.(map[string]any); ok {
-				argv = inner["argv"]
-			}
-			if list, ok := argv.([]any); ok && len(list) > 0 {
-				command = list[0]
-				if len(list) > 1 {
-					args = list[1:]
-				}
-			}
+		var command, args any
+		if list, _ := argv.([]any); len(list) > 0 {
+			command, args = list[0], list[1:]
 		}
 		if row, ok := serverRow(url, command, args); ok {
 			rows[name] = row
@@ -228,13 +210,13 @@ func serverRows(old map[string]any) map[string]any {
 // neither is no server and is left out.
 func serverRow(url, command, args any) (map[string]any, bool) {
 	row := map[string]any{}
-	if s, ok := url.(string); ok && s != "" {
+	if s, _ := url.(string); s != "" {
 		row["url"] = s
 		return row, true
 	}
-	if s, ok := command.(string); ok && s != "" {
+	if s, _ := command.(string); s != "" {
 		row["command"] = s
-		if list, ok := args.([]any); ok && len(list) > 0 {
+		if list, _ := args.([]any); len(list) > 0 {
 			row["arg"] = list
 		}
 		return row, true

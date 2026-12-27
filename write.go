@@ -142,6 +142,9 @@ func listed(catalog string) []string {
 	}
 	var dirs []string
 	for _, plugin := range said.Plugins {
+		if plugin.Source == "" {
+			continue
+		}
 		dirs = append(dirs, path.Clean(plugin.Source))
 	}
 	return dirs

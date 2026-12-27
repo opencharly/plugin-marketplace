@@ -152,10 +152,10 @@ func (f family) servers() object {
 		server := object{}
 		if command, ok := row["command"].(string); ok {
 			server["command"] = command
-			if arg, ok := row["arg"].([]any); ok && len(arg) > 0 {
+			if arg, _ := row["arg"].([]any); len(arg) > 0 {
 				server["args"] = arg
 			}
-			if env, ok := row["env"].(map[string]any); ok && len(env) > 0 {
+			if env, _ := row["env"].(map[string]any); len(env) > 0 {
 				server["env"] = env
 			}
 		}

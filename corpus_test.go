@@ -188,8 +188,8 @@ func TestARunWritesWhatDiffersAndRemovesWhatIsGone(t *testing.T) {
 			t.Fatal(err)
 		}
 		done, err := write(dir, files)
-		if err != nil || len(done.Written) != written || len(done.Removed) != removed {
-			t.Errorf("the run answers %+v and %v, want %d written and %d removed", done, err, written, removed)
+		if err != nil || len(done.Written) != written || len(done.Removed) != removed || int(done.Files) != len(files) {
+			t.Errorf("the run answers %+v and %v, want %d files, %d written and %d removed", done, err, len(files), written, removed)
 		}
 	}
 	run(13, 0)
@@ -422,4 +422,140 @@ func TestAnAgentFileWithToolsIsRefused(t *testing.T) {
 	if _, err := newCorpus(l.nodes, l.content); err == nil || !strings.Contains(err.Error(), `frontmatter of a/judge.md has "tools:"`) {
 		t.Errorf("got %v, want the tools: frontmatter refused", err)
 	}
+}
+
+// TestTheManifestsShowTheMarketplaceAsTheNodeSays (D-KIND-6): the homepage, a family's description and its keywords
+// reach the manifests; a marketplace with no settings installs every family by default; the skill index is sorted by
+// moniker whatever order the families come in.
+func TestTheManifestsShowTheMarketplaceAsTheNodeSays(t *testing.T) {
+	l := load{spec.NodeSet{}, map[spec.Digest]string{}}
+	plain := strings.Replace(market, `"license": "MIT",`, `"license": "MIT", "homepage": "https://example.org/shop",`, 1)
+	plain = strings.Replace(plain, `"settings": {"enabled_family": ["build"]},`, "", 1)
+	plain = strings.Replace(plain, `"category": "development", "profile": ["user"],`,
+		`"category": "development", "profile": ["user"], "description": "Building boxes.", "keyword": ["a", "b"],`, 1)
+	l.add(t, "shop", "marketplace", plain, nil)
+	l.skill(t, "own-skill", "core", "aaa", "Own.")
+	l.skill(t, "box.new-skill", "build", "zzz", "New.")
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for at, wants := range map[string][]string{
+		".claude-plugin/marketplace.json":  {`"homepage": "https://example.org/shop"`},
+		"build/.claude-plugin/plugin.json": {`"description": "Building boxes."`, `"keywords": [ "a", "b" ]`},
+		".agents/plugins/marketplace.json": {`"name": "shop-build"`, `"installation": "INSTALLED_BY_DEFAULT"`, `"name": "shop-core"`},
+		".well-known/skills/index.json":    {`"name": "aaa"`},
+	} {
+		text := strings.Join(strings.Fields(files[at]), " ")
+		for _, want := range wants {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s has no %s: %s", at, want, files[at])
+			}
+		}
+	}
+	if got := files[".agents/plugins/marketplace.json"]; strings.Contains(got, "AVAILABLE") {
+		t.Errorf("a marketplace without settings leaves a family out: %s", got)
+	}
+	index := files[".well-known/skills/index.json"]
+	if a, z := strings.Index(index, `"name": "aaa"`), strings.Index(index, `"name": "zzz"`); a < 0 || z < 0 || a > z {
+		t.Errorf("the index is not sorted by moniker: %s", index)
+	}
+}
+
+// TestAnAgentReferenceAndANotesFileStayUnwritten (D-KIND-6): a file in an agent definition's `references/` is neither
+// written nor refused, and a file of a person in a family's tree that is no Markdown file stays where it is.
+func TestAnAgentReferenceAndANotesFileStayUnwritten(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	l.add(t, "judge", "skill", `{"description": "d", "family": "core", "location": "a/judge.md", "agent": {}}`, map[string]string{
+		"a/judge.md": "---\nname: judge\n---\nJudge.\n", "a/references/notes.md": "Notes.\n",
+	})
+	notes := filepath.Join(dir, "build/skills/new/notes.txt")
+	if err := os.MkdirAll(filepath.Dir(notes), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(notes, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for at := range files {
+		if strings.Contains(at, "a/references") || strings.Contains(at, "judge/references") {
+			t.Errorf("the agent's reference became %s", at)
+		}
+	}
+	done, err := write(dir, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(done.Removed, "build/skills/new/notes.txt") || slices.Contains(done.Written, "build/skills/new/notes.txt") {
+		t.Errorf("the run touched notes.txt: %+v", done)
+	}
+	if raw, err := os.ReadFile(notes); err != nil || string(raw) != "mine" {
+		t.Errorf("notes.txt is %q and %v", raw, err)
+	}
+}
+
+// TestACatalogEntryWithoutASourceNamesNoFamily (C1): a root catalog listing a plugin without a source leaves the
+// project's directories alone.
+func TestACatalogEntryWithoutASourceNamesNoFamily(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	at := filepath.Join(dir, ".claude-plugin/marketplace.json")
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at, []byte(`{"plugins": [{"source": ""}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	own := filepath.Join(dir, "mytool/.claude-plugin/plugin.json")
+	if err := os.MkdirAll(filepath.Dir(own), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(own, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done, err := write(dir, files); err != nil || len(done.Removed) != 0 {
+		t.Errorf("the run answers %+v and %v", done, err)
+	}
+	if raw, err := os.ReadFile(own); err != nil || string(raw) != "mine" {
+		t.Errorf("mytool is %q and %v", raw, err)
+	}
+}
+
+// TestTheMigrationMergesAKeywordAndProfileAlreadyThere (D-SCH-5): a family that carries both `keyword` and `keywords`
+// keeps its `keyword`, and the merge is named once; a family that is no map is left as it is.
+func TestTheMigrationMergesAKeywordAndProfileAlreadyThere(t *testing.T) {
+	got, change := migrateBody(spec.Opaque{"family": map[string]any{
+		"a": map[string]any{"keyword": []any{"new"}, "keywords": []any{"old"}, "profile": []any{"user"}, "profiles": []any{"container"}},
+		"b": "not a map",
+	}})
+	family, _ := got["family"].(map[string]any)
+	a, _ := family["a"].(map[string]any)
+	if !slices.Equal(toStringsAny(a["keyword"]), []string{"new"}) || !slices.Equal(toStringsAny(a["profile"]), []string{"user"}) {
+		t.Errorf("the family's keyword and profile are %v and %v", a["keyword"], a["profile"])
+	}
+	if family["b"] != "not a map" {
+		t.Errorf("the non-map family became %v", family["b"])
+	}
+	for _, want := range []string{"family.a: keywords merged into keyword", "family.a: profiles merged into profile"} {
+		if !slices.Contains(change, want) {
+			t.Errorf("the change %v has no %q", change, want)
+		}
+	}
+}
+
+// toStringsAny is a JSON list of words as []string, nil when it is none.
+func toStringsAny(v any) []string {
+	list, _ := v.([]any)
+	var out []string
+	for _, item := range list {
+		word, _ := item.(string)
+		out = append(out, word)
+	}
+	return out
 }
