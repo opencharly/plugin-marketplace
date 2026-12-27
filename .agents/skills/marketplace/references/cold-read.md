@@ -1,16 +1,15 @@
-# cold-read — tasks for a fresh reader
+# cold-read — questions for a fresh reader
 
-A reader who has never seen this page or an earlier version answers these from `SKILL.md`
-alone, quoting the sentence that answers each:
+Someone who has never seen this page answers these from `SKILL.md` alone, with the sentence each answer
+comes from:
 
-1. What is the ONE generation input, and what command regenerates the corpus?
-2. What must a refs-list bump carry in the same PR, and what check enforces it?
-3. A repo is to be retired — what changes, and what fails if only the pin is deleted?
-4. Why must the drift gate not use `git status --porcelain`?
-5. What makes a landed corpus change visible in each supported harness?
-6. What happens when a skill's `family:` is not declared, and when a declared family
-   publishes nothing?
+1. A published page has a typing error. Where do you correct it, and what happens until a user sees it?
+2. Which repositories' skills does a corpus have, and which text is published when two versions of one
+   repository are in the load?
+3. A repository is retired. What do you change?
+4. What does it mean when a second run of the command writes files?
+5. The command says that a file is there and is not generated. What is its state, and what do you do?
+6. A skill is missing from the corpus and no error was printed. Why?
 
-The reader also reports any two sentences that contradict each other, any step the text
-makes it guess, and any reference token that does not resolve. Findings are fixed, then a
-NEW reader runs the same tasks.
+The reader also names sentences that contradict each other, steps that need a guess, and names that lead
+nowhere.
