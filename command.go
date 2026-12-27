@@ -6,23 +6,21 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/opencharly/plugin-marketplace/params"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/spec/spec"
 )
 
 // marketplaceCommands is the Go shape of #MarketplaceSubcommand (D-CLI-8): core reads the line by the definition, and
-// the one command `generate` takes no arguments.
+// the one command `generate` takes the arguments of #MarketplaceGenerateArgument, which are none.
 type marketplaceCommands struct {
 	// Write the corpus of the project's marketplace into the project.
-	Generate *struct{} `json:"generate"`
+	Generate *params.MarketplaceGenerateArgument `json:"generate"`
 }
 
 // run is `charly marketplace generate` (D-CLI-8): core gives the command by name. It asks core for the marketplace
 // and the skills of the load, and never searches for them (D-PROTO-21).
-func run(ctx context.Context, c sdk.Command, commands marketplaceCommands) error {
-	if commands.Generate == nil {
-		return fmt.Errorf("marketplace: the call names no command")
-	}
+func run(ctx context.Context, c sdk.Command, _ marketplaceCommands) error {
 	if c.RepoRoot == "" {
 		return fmt.Errorf("no project in %s: go to one, or name it with -C <directory>", c.Directory)
 	}

@@ -6,16 +6,23 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// The commands of `charly marketplace` after its word (D-CLI-8): one, `generate`.
+// The corpus of skills a project publishes to the agent harnesses.
 type MarketplaceSubcommand struct {
 	// Write the corpus of the project's marketplace into the project.
 	Generate spec.CommandRow `yaml:"generate,omitempty" json:"generate"`
 }
 
+// #MarketplaceGenerateArgument — what `charly marketplace generate` takes: nothing.
+type MarketplaceGenerateArgument struct {
+}
+
+// #FileCount — how many files a corpus has: a number above zero.
+type FileCount int64
+
 // #MarketplaceGenerated — what `marketplace generate --format json` prints: how many files the corpus has,
 // and the paths below the project it wrote and removed.
 type MarketplaceGenerated struct {
-	Files int64 `yaml:"files,omitempty" json:"files"`
+	Files FileCount `yaml:"files,omitempty" json:"files"`
 
 	Written []spec.RelPath `yaml:"written,omitempty" json:"written"`
 

@@ -16,10 +16,11 @@ import (
 )
 
 // write makes the generated files below dir the given ones, and says what it did with each path below the project
-// (#MarketplaceGenerated, D-SCH-1). It changes only the files that differ, and stops before the first change when one
-// of them is not the generator's.
+// (#MarketplaceGenerated, D-SCH-1). It changes only the files that differ; a family's page whose text carries no
+// GENERATED banner is refused before the first change, while the JSON manifests at the corpus's fixed paths are the
+// generator's own.
 func write(dir string, files map[string]string) (params.MarketplaceGenerated, error) {
-	done := params.MarketplaceGenerated{Files: int64(len(files)), Written: []spec.RelPath{}, Removed: []spec.RelPath{}}
+	done := params.MarketplaceGenerated{Files: params.FileCount(len(files)), Written: []spec.RelPath{}, Removed: []spec.RelPath{}}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return done, err

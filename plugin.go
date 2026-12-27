@@ -30,7 +30,9 @@ type server struct {
 func NewServer() pb.CharlyServer {
 	row := sdk.NewKindRow(schema, "schema", map[string]sdk.KindRules{"marketplace": rules})
 	d := spec.DescribeOutput{Module: "github.com/opencharly/plugin-marketplace"}
-	d.Method.Kind = row.Method()
+	methods := row.Method()
+	methods["marketplace"] = append(methods["marketplace"], "migrate")
+	d.Method.Kind = methods
 	d.Method.Subcommand = map[string][]spec.Word{"marketplace": {"run"}}
 	return server{sdk.NewMeta(d), row}
 }
