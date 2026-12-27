@@ -9,7 +9,7 @@ plugin-marketplace:
         kind: {marketplace: {}}
         subcommand: {marketplace: {}}
     use:
-        host: {get: {}}
+        host: {node: {}}
     step:
         - check: the marketplace command names the subcommand it serves
           command: charly marketplace --help

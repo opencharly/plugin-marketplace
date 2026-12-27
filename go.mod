@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/alecthomas/kong v1.17.0
-	github.com/opencharly/sdk v0.2026360.2138
+	github.com/opencharly/sdk v0.2026360.2346
 	github.com/opencharly/spec v0.2026360.1737
 )
 
