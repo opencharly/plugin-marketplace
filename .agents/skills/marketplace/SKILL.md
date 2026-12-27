@@ -70,7 +70,7 @@ After each change below, generate again.
 | "the marketplace has no family …" | the skill names a family nobody declares | declare the family, or correct the skill's `family` |
 | "the family … has no skill and no agent definition" | its last page is gone | remove the family |
 | "… and … are both …" | two nodes give one page | rename one of the two, in the repository that defines it |
-| "… is there and is not generated" | a file somebody wrote stands where a page belongs | move that file elsewhere, or delete it; nothing was changed yet |
+| "… is there and is not generated" | a file somebody wrote stands where a page belongs | move that file to another place, or delete it; nothing was changed yet |
 | "a corpus is written for the one marketplace of a project" | the project has no `marketplace:` node, or two | run it in the project whose `charly.yml` holds the one `marketplace:` node |
 | a skill is missing without an error | its project is imported only by another import | add an `import:` of its repository, at a release tag |
 | a harness shows the old text | the import was not moved, or the harness has its old copy | an unmoved import: steps 2 to 4; when the source did not change: update the harness (`/charly-internals:harness`) |

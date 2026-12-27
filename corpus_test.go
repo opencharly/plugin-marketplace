@@ -238,3 +238,52 @@ func TestTwoFamiliesNeverShareABundle(t *testing.T) {
 		}
 	}
 }
+
+// TestAPluginOfAPersonStays (C1): the families are those the catalog of an earlier run names, so a plugin of a person
+// is neither rewritten nor removed.
+func TestAPluginOfAPersonStays(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	own := filepath.Join(dir, "mytool/.claude-plugin/plugin.json")
+	if err := os.MkdirAll(filepath.Dir(own), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(own, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done, err := write(dir, files); err != nil || len(done.Removed) != 0 {
+		t.Errorf("the run answers %+v and %v", done, err)
+	}
+	if raw, err := os.ReadFile(own); err != nil || string(raw) != "mine" {
+		t.Errorf("the file is %q and %v", raw, err)
+	}
+}
+
+// TestAFamilyManifestOfAPersonIsRefused (C1): a hand-written manifest standing where a family's belongs, that no
+// earlier run wrote, is refused before anything changes.
+func TestAFamilyManifestOfAPersonIsRefused(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	at := filepath.Join(dir, "core/.claude-plugin/plugin.json")
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at, []byte(`{"name":"mine"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := write(dir, files); err == nil || !strings.Contains(err.Error(), "core/.claude-plugin/plugin.json is there and is not generated") {
+		t.Errorf("the run: %v, want the hand-written manifest refused", err)
+	}
+	if raw, err := os.ReadFile(at); err != nil || string(raw) != `{"name":"mine"}` {
+		t.Errorf("the manifest is %q and %v", raw, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "core/skills/own/SKILL.md")); !os.IsNotExist(err) {
+		t.Errorf("a page was written beside the refusal: %v", err)
+	}
+}

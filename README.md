@@ -59,10 +59,10 @@ It prints each file it wrote or removed. With `--format json` it prints the same
 | `.well-known/skills/index.json` | a client that looks skills up by address |
 | `DISPATCHER.md` | a rulebook: the table that says which skill to load for what |
 
-A run changes only the files that differ, and removes the pages of a skill that is gone. A family page
-stands where the generator writes it: one that carries no GENERATED banner is refused before anything
-changes, while the manifests and `DISPATCHER.md` at the corpus's fixed paths are the generator's own
-and are rewritten.
+A run changes only the files that differ, and removes the pages of a skill that is gone. The files at
+the root of the project in this table are the command's own, and it overwrites them. When a file stands
+where a file of a family belongs and no earlier run wrote it, the command stops before it changes
+anything.
 
 ## Which skills are published
 
