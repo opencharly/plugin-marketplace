@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,43 +30,49 @@ func TestTheCommandIsCalledByItsDefinition(t *testing.T) {
 		`{}`:                             "it names 0 commands, not one",
 		`{"generate":{"format":"json"}}`: `unknown field "format"`,
 	} {
-		stream, err := plugin.Run(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		id := strings.Repeat("a", 32)
-		if err := stream.Send(&pb.TerminalFrame{
-			CallId:     id,
-			HeaderJson: []byte(`{"call_id":"` + id + `","key":"subcommand:marketplace","project":"sha256:` + strings.Repeat("b", 64) + `","deadline":"1m"}`),
-			InputJson:  []byte(`{"directory":"/work","config":` + config + `}`),
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if err := stream.CloseSend(); err != nil {
-			t.Fatal(err)
-		}
-		var said strings.Builder
-		for {
-			frame, err := stream.Recv()
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			if err != nil {
-				said.WriteString(err.Error())
-				break
-			}
-			var m struct {
-				Chunk struct{ Data []byte }
-			}
-			if err := json.Unmarshal(frame.GetStreamJson(), &m); err != nil {
-				t.Fatal(err)
-			}
-			said.Write(m.Chunk.Data)
-		}
-		if !strings.Contains(said.String(), want) {
-			t.Errorf("the config %s: %q, not %q", config, said.String(), want)
+		if said := called(t, plugin, `{"directory":"/work","config":`+config+`}`); !strings.Contains(said, want) {
+			t.Errorf("the config %s: %q, not %q", config, said, want)
 		}
 	}
+}
+
+// called runs the command with an input and answers what it says, its error included.
+func called(t *testing.T, plugin pb.CharlyClient, input string) string {
+	t.Helper()
+	stream, err := plugin.Run(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	if err := stream.Send(&pb.TerminalFrame{
+		CallId:     id,
+		HeaderJson: []byte(`{"call_id":"` + id + `","key":"subcommand:marketplace","project":"sha256:` + strings.Repeat("b", 64) + `","deadline":"1m"}`),
+		InputJson:  []byte(input),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := stream.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	var said strings.Builder
+	for {
+		frame, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			said.WriteString(err.Error())
+			break
+		}
+		var m struct {
+			Chunk struct{ Data []byte }
+		}
+		if err := json.Unmarshal(frame.GetStreamJson(), &m); err != nil {
+			t.Fatal(err)
+		}
+		said.Write(m.Chunk.Data)
+	}
+	return said.String()
 }
 
 // corpusHost answers the two store rows the command asks core for: the nodes of the kinds, and each file by its
@@ -84,6 +91,9 @@ func (h *corpusHost) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, err
 	var value spec.StoreValueWire
 	switch {
 	case key.Node != nil:
+		if !slices.Equal(key.Node.Kind, []spec.Word{"marketplace", "skill"}) || h.nodes == nil {
+			return nil, fmt.Errorf("no nodes of the kinds %v", key.Node.Kind)
+		}
 		nodes := h.nodes
 		value.Node = &nodes
 	case key.Content != "":
@@ -109,7 +119,7 @@ func (h *corpusHost) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, err
 func TestTheCommandPrintsWhatItWroteAndRemoved(t *testing.T) {
 	l := newLoad(t)
 	plugin := plugintest.Start(t, "./cmd/serve", &corpusHost{nodes: l.nodes, content: l.text})
-	run := func(format string) (string, string) {
+	run := func(format string) string {
 		t.Helper()
 		dir := t.TempDir()
 		gone := filepath.Join(dir, "core/skills/gone/SKILL.md")
@@ -119,58 +129,23 @@ func TestTheCommandPrintsWhatItWroteAndRemoved(t *testing.T) {
 		if err := os.WriteFile(gone, []byte("---\nname: gone\n---\n\n"+banner+"\n\nGone.\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		stream, err := plugin.Run(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		id := strings.Repeat("b", 32)
-		input := fmt.Sprintf(`{"directory":%q,"repo_root":%q,"config":{"generate":{}}}`, dir, dir)
-		if format != "" {
-			input = fmt.Sprintf(`{"directory":%q,"repo_root":%q,"format":%q,"config":{"generate":{}}}`, dir, dir, format)
-		}
-		if err := stream.Send(&pb.TerminalFrame{
-			CallId:     id,
-			HeaderJson: []byte(`{"call_id":"` + id + `","key":"subcommand:marketplace","project":"sha256:` + strings.Repeat("c", 64) + `","deadline":"1m"}`),
-			InputJson:  []byte(input),
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if err := stream.CloseSend(); err != nil {
-			t.Fatal(err)
-		}
-		var said strings.Builder
-		for {
-			frame, err := stream.Recv()
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			var m struct {
-				Chunk struct{ Data []byte }
-			}
-			if err := json.Unmarshal(frame.GetStreamJson(), &m); err != nil {
-				t.Fatal(err)
-			}
-			said.Write(m.Chunk.Data)
-		}
+		said := called(t, plugin, fmt.Sprintf(`{"directory":%q,"repo_root":%q,"format":%q,"config":{"generate":{}}}`, dir, dir, format))
 		if _, err := os.Stat(gone); !os.IsNotExist(err) {
 			t.Errorf("the page of the gone skill stays: %v", err)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "core/skills/own/SKILL.md")); err != nil {
 			t.Errorf("the page of the own skill was not written: %v", err)
 		}
-		return dir, said.String()
+		return said
 	}
 
-	_, text := run("")
+	text := run("text")
 	for _, want := range []string{"wrote core/skills/own/SKILL.md\n", "removed core/skills/gone/SKILL.md\n", " files in the corpus, "} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the text form prints %q, not %q", text, want)
 		}
 	}
-	_, printed := run("json")
+	printed := run("json")
 	var got params.MarketplaceGenerated
 	if err := json.Unmarshal([]byte(printed), &got); err != nil {
 		t.Fatalf("the json form prints %q: %v", printed, err)

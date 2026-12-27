@@ -14,9 +14,9 @@ import "github.com/opencharly/spec/schema"
 	license!:     schema.#Text // D-KIND-6: the license the corpus is published under
 	family!:      {[schema.#Name]: #MarketplaceFamily}
 	settings?:    #MarketplaceSettings
-}
+} @owner(marketplace)
 
-#MarketplaceSettings: {enabled_family?: schema.#NameSet} // the families a harness enables, by key
+#MarketplaceSettings: {enabled_family?: schema.#NameSet} @owner(marketplace) // the families a harness enables, by key
 
 #MarketplaceFamily: {
 	bundle!:      schema.#Name // D-KIND-6: the family as a harness installs it: the first segment of `/<bundle>:<moniker>`
@@ -26,7 +26,7 @@ import "github.com/opencharly/spec/schema"
 	description?: schema.#Text
 	keyword?:     schema.#TextSet
 	profile?:     [...or(_profileWord)] & list.UniqueItems()
-}
+} @owner(marketplace)
 
 _profile:     {developer: {}, user: {}, container: {}} @vocab(marketplace)
 _profileWord: [for w, _ in _profile {w}]

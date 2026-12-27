@@ -3,6 +3,7 @@ package marketplace
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/opencharly/sdk/plugintest"
 	"github.com/opencharly/spec/spec"
 )
 
@@ -21,7 +23,7 @@ const fullMarket = `{
 	"family": {
 		"alpha": {"bundle": "shop-alpha", "caption": "Alpha", "description": "First.", "category": "commands",
 			"keyword": ["a", "b"], "profile": ["user", "developer"],
-			"mcp_server": {"one": {"command": "tool", "arg": ["serve"], "env": {"A": "b"}}, "two": {"url": "https://example.org/mcp"}}},
+			"mcp_server": {"one": {"command": "tool", "arg": ["serve"], "env": {"A": "b"}}, "three": {"command": "tool"}, "two": {"url": "https://example.org/mcp"}}},
 		"beta": {"bundle": "shop-beta", "category": "development"}
 	}
 }`
@@ -62,7 +64,7 @@ func TestTheWholeCorpus(t *testing.T) {
 		"alpha/.codex-plugin/plugin.json": `{"name": "shop-alpha", "description": "First.", "author": {"name": "k"}, "repository": "https://github.com/o/shop", "skills": "./skills/", "mcpServers": "./.mcp.json",
 			"interface": {"displayName": "Alpha", "shortDescription": "First.", "longDescription": "First.", "developerName": "k", "category": "commands",
 				"capabilities": ["Instructions"], "defaultPrompt": ["Use Alpha for this task."]}}`,
-		"alpha/.mcp.json":                 `{"mcpServers": {"one": {"command": "tool", "args": ["serve"], "env": {"A": "b"}}, "two": {"type": "http", "url": "https://example.org/mcp"}}}`,
+		"alpha/.mcp.json":                 `{"mcpServers": {"one": {"command": "tool", "args": ["serve"], "env": {"A": "b"}}, "three": {"command": "tool"}, "two": {"type": "http", "url": "https://example.org/mcp"}}}`,
 		"beta/.claude-plugin/plugin.json": `{"name": "shop-beta", "author": {"name": "k"}, "homepage": "https://example.org", "license": "MIT", "repository": "https://github.com/o/shop"}`,
 		"beta/.codex-plugin/plugin.json": `{"name": "shop-beta", "description": "shop-beta", "author": {"name": "k"}, "repository": "https://github.com/o/shop", "skills": "./skills/",
 			"interface": {"displayName": "shop-beta", "shortDescription": "shop-beta", "longDescription": "shop-beta", "developerName": "k", "category": "development",
@@ -252,13 +254,15 @@ func TestAFileThatCannotBeReadEndsTheRun(t *testing.T) {
 	}
 }
 
-// The migration of values no earlier form allowed: what is no map stays for the loader to name, and a server without
+// The migration of values of another type: what is no map or list stays for the loader to name, and a server without
 // a usable target is left out. The body it is given stays as it was.
 func TestTheMigrationOfOddValues(t *testing.T) {
 	for old, want := range map[string]string{
-		`{"families": ["a"], "settings": "s", "family": "f"}`: `{"families": ["a"], "settings": "s", "family": "f"}`,
-		`{"family": {"a": "text"}}`:                           `{"family": {"a": "text"}}`,
-		`{"families": {"a": "text"}}`:                         `{"family": {"a": "text"}}`,
+		`{"families": ["a"], "settings": "s", "family": "f"}`:                   `{"families": ["a"], "settings": "s", "family": "f"}`,
+		`{"family": {"a": "text"}}`:                                             `{"family": {"a": "text"}}`,
+		`{"settings": {"enabled_plugins": "a", "enabled_plugin": {"b": true}}}`: `{"settings": {"enabled_plugins": "a", "enabled_plugin": {"b": true}}}`,
+		`{"family": {"a": {"bundle": "b", "mcp_server": "x", "server": "y"}}}`:  `{"family": {"a": {"bundle": "b", "mcp_server": "x", "server": "y"}}}`,
+		`{"families": {"a": "text"}}`:                                           `{"family": {"a": "text"}}`,
 		`{"families": {"a": {"bundle": "b", "keyword": ["new"], "keywords": ["old"], "profile": ["user"], "profiles": ["developer"]}}}`: `{"family": {"a": {
 			"bundle": "b", "category": "images", "keyword": ["new"], "profile": ["user"]}}}`,
 		`{"family": {"a": {"bundle": "b", "mcp_servers": ["text", {"url": "https://example.org"}, {"name": "u", "url": 5}, {"name": "e", "url": ""},
@@ -298,4 +302,41 @@ func TestTheMigrationNamesEachRewrite(t *testing.T) {
 	if !slices.Equal(change, want) {
 		t.Errorf("the change is %q, want %q", change, want)
 	}
+}
+
+// The rule names all families that share a bundle, in the order of their names, and refuses a body of another shape.
+func TestTheRuleNamesEachFamilyOfASharedBundle(t *testing.T) {
+	shared := map[string]any{}
+	names := strings.Split("a b c d e f g h i j", " ")
+	for _, name := range names {
+		shared[name] = map[string]any{"bundle": "one"}
+	}
+	broken, err := rules(t.Context(), spec.ValidateInput{Body: spec.Opaque{"family": shared}})
+	if want := "the families " + strings.Join(names, ", ") + ` all install as the bundle "one" (D-VAL-28)`; err != nil || !slices.Equal(broken, []string{want}) {
+		t.Errorf("the rule says %q and %v, want %q", broken, err, want)
+	}
+	if broken, err := rules(t.Context(), spec.ValidateInput{Body: spec.Opaque{"family": 5}}); err == nil {
+		t.Errorf("a body of another shape: %q", broken)
+	}
+}
+
+// What core or the project refuses is the command's error.
+func TestTheCommandEndsWithTheErrorOfItsStep(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	host := &corpusHost{nodes: l.nodes}
+	plugin := plugintest.Start(t, "./cmd/serve", host)
+	says := func(want string) {
+		t.Helper()
+		if said := called(t, plugin, fmt.Sprintf(`{"directory":%q,"repo_root":%q,"config":{"generate":{}}}`, dir, dir)); !strings.Contains(said, want) {
+			t.Errorf("the command says %q, not %q", said, want)
+		}
+	}
+	says("no content ")
+	host.content = l.text
+	put(t, dir, map[string]string{"core/skills/own/SKILL.md": "Mine.\n"})
+	says("core/skills/own/SKILL.md is there and is not generated")
+	host.nodes = spec.NodeSet{}
+	says("this one has 0")
+	host.nodes = nil
+	says("no nodes")
 }
