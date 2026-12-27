@@ -14,12 +14,12 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// Migrate answers the `migrate` row of the kind (D-SCH-5): it rewrites the fields DESIGN removed or renamed in a
+// Migrate answers the `migrate` row of the kind (D-SCH-5): it rewrites the fields of an earlier form of the kind in a
 // marketplace node and in its families — `name` to `imprint`, `families` to `family`, `keywords` to `keyword`,
-// `profiles` to `profile`, `mcp_servers` and `server` to `mcp_server`, a family's `bundle` as `charly-<name>`, which
-// is the name the old generator gave it, and `settings.source_path` removed — and names each rewrite in `change`. A
-// body that already has the new fields comes back as it is, unchanged, so running the migration again changes
-// nothing. What the old node never said — `keeper`, `codebase`, `license`, `caption` — a person writes.
+// `profiles` to `profile`, `mcp_servers` and `server` to `mcp_server`, a family's `bundle` as `charly-<name>`, and
+// `settings.source_path` and `version` removed — and names each rewrite in `change`. A body with the current fields
+// comes back as it is, unchanged, so running the migration again changes nothing. `keeper`, `codebase`, `license` and
+// `caption`, which the earlier form does not carry, are the author's to add.
 func (server) Migrate(_ context.Context, in *pb.MigrateInput) (*pb.MigrateOutput, error) {
 	var req spec.MigrateInput
 	if err := climodel.DecodeReceivedJSON("#MigrateInput", in.GetMigrate(), &req); err != nil {
@@ -37,7 +37,8 @@ func (server) Migrate(_ context.Context, in *pb.MigrateInput) (*pb.MigrateOutput
 	return &pb.MigrateOutput{Migrate: out}, nil
 }
 
-// migrateBody rewrites the old fields of one marketplace node and answers its new body and the rewrites made.
+// migrateBody rewrites the fields of an earlier form of the kind in one marketplace node and answers the body and the
+// rewrites made.
 func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 	out := spec.Opaque(maps.Clone(body))
 	var change []string
@@ -67,7 +68,7 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 			if _, clash := family[name]; clash {
 				continue
 			}
-			// The form with `families` took a family without a category for images; the default is development now.
+			// A family of the `families` form without a category gets `images`, the category that form gives it.
 			if old, ok := f.(map[string]any); ok && old["category"] == nil {
 				old = maps.Clone(old)
 				old["category"], f = "images", old
@@ -155,8 +156,8 @@ func enabledFamilies(plugins []any) []any {
 	return families
 }
 
-// oldServers turns the retired `mcp_servers` field into `mcp_server` rows: a list of named servers or a map of them,
-// each one a url or a command with its arguments.
+// oldServers turns the `mcp_servers` field of an earlier form into `mcp_server` rows: a list of named servers or a map
+// of them, each one a url or a command with its arguments.
 func oldServers(old any) map[string]any {
 	rows := map[string]any{}
 	switch v := old.(type) {
@@ -182,8 +183,8 @@ func oldServers(old any) map[string]any {
 	return rows
 }
 
-// serverRows turns the retired `server` field of a family into `mcp_server` rows: each one a url or an argv, written
-// plain or nested under its word, as the two retired forms had them.
+// serverRows turns the `server` field of an earlier form of a family into `mcp_server` rows: each one a url or an
+// argv, written plain or nested under its word.
 func serverRows(old map[string]any) map[string]any {
 	rows := map[string]any{}
 	for name, raw := range old {
@@ -224,7 +225,7 @@ func serverRow(url, command, args any) (map[string]any, bool) {
 	return nil, false
 }
 
-// mergeServers adds the rows of one retired field to the family's `mcp_server`; a name already there keeps its row.
+// mergeServers adds the rows of an earlier field to the family's `mcp_server`; a name already there keeps its row.
 func mergeServers(into, from map[string]any) {
 	for name, row := range from {
 		if _, taken := into[name]; !taken {

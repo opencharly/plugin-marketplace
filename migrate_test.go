@@ -17,8 +17,8 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// oldMarket is a marketplace node as the retired schema wrote it: `name`, `families`, `keywords`, `profiles`, a list
-// of `mcp_servers` and the `server` map of the later schema.
+// oldMarket is a marketplace node in an earlier form of the kind: `name`, `families`, `keywords`, `profiles`, a list of
+// `mcp_servers` and a `server` map.
 const oldMarket = `{
 	"name": "example-shop",
 	"version": "3.1.0",
@@ -122,7 +122,7 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 	}
 	servers, _ := build["mcp_server"].(map[string]any)
 	if _, ok := servers["five"]; ok {
-		t.Errorf("an empty retired server became %v", servers["five"])
+		t.Errorf("an empty `server` entry became %v", servers["five"])
 	}
 	for name, want := range map[string]string{
 		"one":   `{"arg":["mcp","serve"],"command":"charly"}`,
@@ -201,8 +201,8 @@ func TestTheMigrationLeavesANewBodyAlone(t *testing.T) {
 	}
 }
 
-// TestThePluginAnswersMigrate (D-SCH-5, D-PROTO-6): the plugin lists `migrate` for the kind, rewrites the old body
-// over the wire, and refuses a message that is no #MigrateInput.
+// TestThePluginAnswersMigrate (D-SCH-5, D-PROTO-6): the plugin lists `migrate` for the kind, rewrites a body of an
+// earlier form over the wire, and refuses a message that is no #MigrateInput.
 func TestThePluginAnswersMigrate(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
 	described, err := plugin.Describe(t.Context(), &pb.Empty{})
@@ -252,7 +252,7 @@ func TestTheMigrationNamesAMergeOnce(t *testing.T) {
 }
 
 // TestTheMigrationMergesFamiliesAndKeepsWhatIsThere (D-SCH-5): the `families` form merges into a `family` that is
-// already there, a name in both keeps the `family` one, an existing `mcp_server` row is not replaced by a retired
+// already there, a name in both keeps the `family` one, an existing `mcp_server` row is not replaced by an earlier
 // field's, and settings that hold only a removed field go with it.
 func TestTheMigrationMergesFamiliesAndKeepsWhatIsThere(t *testing.T) {
 	body := spec.Opaque{
@@ -299,5 +299,25 @@ func TestTheMigrationMergesFamiliesAndKeepsWhatIsThere(t *testing.T) {
 		if string(raw) != want {
 			t.Errorf("the server %s is %s, want %s", name, raw, want)
 		}
+	}
+}
+
+// TestTheMigrationLeavesMalformedFieldsAlone (C8): a value of an earlier field that is no list or map is no rewrite
+// target and stays as it is, and a non-string entry of a plugin list names no family.
+func TestTheMigrationLeavesMalformedFieldsAlone(t *testing.T) {
+	got, _ := migrateBody(spec.Opaque{
+		"settings": map[string]any{"enabled_plugins": "not-a-list"},
+		"family":   map[string]any{"a": map[string]any{"mcp_server": "not-a-map", "server": "not-a-map"}},
+	})
+	if settings, _ := got["settings"].(map[string]any); settings["enabled_plugins"] != "not-a-list" {
+		t.Errorf("the settings are %v, want the non-list kept", got["settings"])
+	}
+	family, _ := got["family"].(map[string]any)
+	a, _ := family["a"].(map[string]any)
+	if a["mcp_server"] != "not-a-map" || a["server"] != "not-a-map" {
+		t.Errorf("the family is %v, want the non-map values kept", a)
+	}
+	if names := toStringsAny(enabledFamilies([]any{"charly-build@shop", 5})); !slices.Equal(names, []string{"build", ""}) {
+		t.Errorf("the plugin list names %v, want build and the entry that is no string as empty", names)
 	}
 }
