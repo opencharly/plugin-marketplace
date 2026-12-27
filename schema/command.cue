@@ -2,8 +2,11 @@ package schema
 
 import "github.com/opencharly/spec/schema"
 
-// #MarketplaceSubcommand — the arguments of `charly marketplace` as they were typed, after the word.
-#MarketplaceSubcommand: {args?: [...schema.#Text]}
+// The commands of `charly marketplace` after its word (D-CLI-8): one, `generate`.
+#MarketplaceSubcommand: schema.#CommandTable & {
+	// Write the corpus of the project's marketplace into the project.
+	generate: {deadline: "10m", argument: close({})}
+}
 
 // #MarketplaceGenerated — what `marketplace generate --format json` prints: how many files the corpus has,
 // and the paths below the project it wrote and removed.

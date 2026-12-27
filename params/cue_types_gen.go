@@ -6,9 +6,10 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// #MarketplaceSubcommand — the arguments of `charly marketplace` as they were typed, after the word.
+// The commands of `charly marketplace` after its word (D-CLI-8): one, `generate`.
 type MarketplaceSubcommand struct {
-	Args []spec.Text `yaml:"args,omitempty" json:"args,omitempty"`
+	// Write the corpus of the project's marketplace into the project.
+	Generate spec.CommandRow `yaml:"generate,omitempty" json:"generate"`
 }
 
 // #MarketplaceGenerated — what `marketplace generate --format json` prints: how many files the corpus has,

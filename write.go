@@ -10,19 +10,16 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/opencharly/plugin-marketplace/params"
+	"github.com/opencharly/spec/spec"
 )
 
-// result says what a run did, with each path below the project.
-type result struct {
-	Files   int      `json:"files"`
-	Written []string `json:"written"`
-	Removed []string `json:"removed"`
-}
-
-// write makes the generated files below dir the given ones. It changes only the files that differ, and
-// stops before the first change when one of them is not the generator's.
-func write(dir string, files map[string]string) (result, error) {
-	done := result{Files: len(files), Written: []string{}, Removed: []string{}}
+// write makes the generated files below dir the given ones, and says what it did with each path below the project
+// (#MarketplaceGenerated, D-SCH-1). It changes only the files that differ, and stops before the first change when one
+// of them is not the generator's.
+func write(dir string, files map[string]string) (params.MarketplaceGenerated, error) {
+	done := params.MarketplaceGenerated{Files: int64(len(files)), Written: []spec.RelPath{}, Removed: []spec.RelPath{}}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return done, err
@@ -43,30 +40,30 @@ func write(dir string, files map[string]string) (result, error) {
 				continue
 			}
 		}
-		done.Written = append(done.Written, at)
+		done.Written = append(done.Written, spec.RelPath(at))
 	}
 	for _, at := range slices.Sorted(maps.Keys(old)) {
 		if _, ok := files[at]; !ok {
-			done.Removed = append(done.Removed, at)
+			done.Removed = append(done.Removed, spec.RelPath(at))
 		}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return done, err
 	}
 	for _, at := range done.Written {
-		if err := root.MkdirAll(path.Dir(at), 0o755); err != nil {
+		if err := root.MkdirAll(path.Dir(string(at)), 0o755); err != nil {
 			return done, err
 		}
-		if err := root.WriteFile(at, []byte(files[at]), 0o644); err != nil {
+		if err := root.WriteFile(string(at), []byte(files[string(at)]), 0o644); err != nil {
 			return done, err
 		}
 	}
 	for _, at := range done.Removed {
-		if err := root.Remove(at); err != nil {
+		if err := root.Remove(string(at)); err != nil {
 			return done, err
 		}
 		// A directory goes with its last file.
-		for up := path.Dir(at); up != "."; up = path.Dir(up) {
+		for up := path.Dir(string(at)); up != "."; up = path.Dir(up) {
 			entries, err := fs.ReadDir(root.FS(), up)
 			if err != nil {
 				return done, err

@@ -37,7 +37,7 @@ func NewServer() pb.CharlyServer {
 
 // Run answers the `run` row of the command.
 func (server) Run(stream pb.Charly_RunServer) error {
-	return sdk.ServeCommand(stream, "marketplace", run)
+	return sdk.ServeCommandTable(stream, "marketplace", run)
 }
 
 // rules is D-VAL-28: each family of a marketplace installs as its own bundle.
