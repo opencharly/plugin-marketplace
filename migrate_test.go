@@ -18,7 +18,8 @@ import (
 // of `mcp_servers` and the `server` map of the later schema.
 const oldMarket = `{
 	"name": "example-shop", "description": "d", "caption": "Shop", "keeper": "k", "codebase": "o/shop", "license": "MIT",
-	"families": {"build": {"bundle": "shop-build", "keywords": ["a"], "profiles": ["user"],
+	"settings": {"source_path": "./plugins"},
+	"families": {"build": {"keywords": ["a"], "profiles": ["user"],
 		"mcp_servers": [{"name": "one", "type": "stdio", "command": "charly", "args": ["mcp", "serve"]},
 			{"name": "two", "type": "http", "url": "https://example.org/mcp"}],
 		"server": {"three": {"argv": {"argv": ["tool", "serve"]}}, "four": {"url": {"url": "https://example.org/x"}}}}}
@@ -37,6 +38,12 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 	}
 	family, _ := got["family"].(map[string]any)
 	build, _ := family["build"].(map[string]any)
+	if build["bundle"] != "charly-build" {
+		t.Errorf("the family's bundle is %v, want charly-build", build["bundle"])
+	}
+	if _, ok := got["settings"]; ok {
+		t.Errorf("the settings stay: %v", got["settings"])
+	}
 	if build["keyword"] == nil || build["keywords"] != nil || build["profile"] == nil || build["profiles"] != nil {
 		t.Errorf("the family is %v, want keyword and profile under their new names", build)
 	}
@@ -57,7 +64,7 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 			t.Errorf("the server %s is %s, want %s", name, raw, want)
 		}
 	}
-	for _, want := range []string{"name -> imprint", "families -> family", "family.build: keywords -> keyword", "family.build: mcp_servers -> mcp_server", "family.build: server -> mcp_server"} {
+	for _, want := range []string{"name -> imprint", "families -> family", "settings.source_path removed", "family.build: bundle = charly-build", "family.build: keywords -> keyword", "family.build: mcp_servers -> mcp_server", "family.build: server -> mcp_server"} {
 		if !slices.ContainsFunc(change, func(s string) bool { return strings.Contains(s, want) }) {
 			t.Errorf("the change names no %q: %v", want, change)
 		}

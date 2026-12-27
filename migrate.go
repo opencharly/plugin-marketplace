@@ -15,8 +15,10 @@ import (
 
 // Migrate answers the `migrate` row of the kind (D-SCH-5): it rewrites the fields DESIGN removed or renamed in a
 // marketplace node and in its families — `name` to `imprint`, `families` to `family`, `keywords` to `keyword`,
-// `profiles` to `profile`, `mcp_servers` and `server` to `mcp_server` — and names each rewrite in `change`. A body
-// that already has the new fields comes back as it is, unchanged, so running the migration again changes nothing.
+// `profiles` to `profile`, `mcp_servers` and `server` to `mcp_server`, a family's `bundle` as `charly-<name>`, which
+// is the name the old generator gave it, and `settings.source_path` removed — and names each rewrite in `change`. A
+// body that already has the new fields comes back as it is, unchanged, so running the migration again changes
+// nothing. What the old node never said — `keeper`, `codebase`, `license`, `caption` — a person writes.
 func (server) Migrate(_ context.Context, in *pb.MigrateInput) (*pb.MigrateOutput, error) {
 	var req spec.MigrateInput
 	if err := climodel.DecodeReceivedJSON("#MigrateInput", in.GetMigrate(), &req); err != nil {
@@ -65,6 +67,15 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 		}
 		out["family"] = family
 	}
+	if settings, ok := out["settings"].(map[string]any); ok {
+		if _, ok := settings["source_path"]; ok {
+			delete(settings, "source_path")
+			change = append(change, "settings.source_path removed")
+			if len(settings) == 0 {
+				delete(out, "settings")
+			}
+		}
+	}
 	if family, ok := out["family"].(map[string]any); ok {
 		for _, name := range slices.Sorted(maps.Keys(family)) {
 			f, ok := family[name].(map[string]any)
@@ -80,6 +91,10 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 					}
 					change = append(change, fmt.Sprintf("family.%s: %s -> %s", name, pair[0], pair[1]))
 				}
+			}
+			if _, ok := migrated["bundle"]; !ok {
+				migrated["bundle"] = "charly-" + name
+				change = append(change, fmt.Sprintf("family.%s: bundle = charly-%s", name, name))
 			}
 			servers, taken := migrated["mcp_server"].(map[string]any)
 			if !taken {
