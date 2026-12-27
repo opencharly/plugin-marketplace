@@ -16,10 +16,11 @@ import (
 
 // Migrate answers the `migrate` row of the kind (D-SCH-5): it rewrites the fields of an earlier form of the kind in a
 // marketplace node and in its families — `name` to `imprint`, `families` to `family`, `keywords` to `keyword`,
-// `profiles` to `profile`, `mcp_servers` and `server` to `mcp_server`, a family's `bundle` as `charly-<name>`, and
-// `settings.source_path` and `version` removed — and names each rewrite in `change`. A body with the current fields
-// comes back as it is, unchanged, so running the migration again changes nothing. `keeper`, `codebase`, `license` and
-// `caption`, which the earlier form does not carry, are the author's to add.
+// `profiles` to `profile`, `mcp_servers` and `server` to `mcp_server`, `settings.enabled_plugins` and `enabled_plugin`
+// to `enabled_family` — gives a family without a `bundle` the one `charly-<name>`, takes out `version`,
+// `settings.source_path` and `settings.hooks`, and names each rewrite in `change`. A body of the fields #Marketplace
+// declares comes back as it is, so running the migration again changes nothing. `keeper`, `codebase`, `license` and
+// `caption` are the author's to add, because an earlier form does not carry them.
 func (server) Migrate(_ context.Context, in *pb.MigrateInput) (*pb.MigrateOutput, error) {
 	var req spec.MigrateInput
 	if err := climodel.DecodeReceivedJSON("#MigrateInput", in.GetMigrate(), &req); err != nil {
@@ -145,7 +146,7 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 	return out, change
 }
 
-// enabledFamilies reads the families of the plugins a harness enabled, each once written `charly-<family>@<marketplace>`.
+// enabledFamilies reads the families of the plugins a harness enabled, each written `charly-<family>@<marketplace>`.
 func enabledFamilies(plugins []any) []any {
 	families := []any{}
 	for _, raw := range plugins {

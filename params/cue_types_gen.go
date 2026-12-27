@@ -29,7 +29,7 @@ type MarketplaceGenerated struct {
 	Removed []spec.RelPath `yaml:"removed,omitempty" json:"removed"`
 }
 
-// #Marketplace — a corpus of skills and hooks as the harnesses' installers see it.
+// #Marketplace — a corpus of skills and agent definitions as the harnesses' installers see it.
 type Marketplace struct {
 	Description spec.Text `yaml:"description,omitempty" json:"description"`
 

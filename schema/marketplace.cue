@@ -3,7 +3,7 @@ package schema
 import "list"
 import "github.com/opencharly/spec/schema"
 
-// #Marketplace — a corpus of skills and hooks as the harnesses' installers see it.
+// #Marketplace — a corpus of skills and agent definitions as the harnesses' installers see it.
 #Marketplace: {
 	description!: schema.#Text
 	caption!:     schema.#Text // D-KIND-6: the words a harness shows for the marketplace

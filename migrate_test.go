@@ -90,9 +90,9 @@ const oldMarket = `{
 	}
 }`
 
-// TestTheMigrationRewritesTheOldFields (D-SCH-5): the fields DESIGN removed or renamed are rewritten, each rewrite is
-// named in `change`, and a second run changes nothing.
-func TestTheMigrationRewritesTheOldFields(t *testing.T) {
+// TestTheMigrationRewritesTheFieldsOfAnEarlierForm (D-SCH-5): the fields of an earlier form of the kind are rewritten
+// to those #Marketplace declares, each rewrite is named in `change`, and a second run changes nothing.
+func TestTheMigrationRewritesTheFieldsOfAnEarlierForm(t *testing.T) {
 	var body spec.Opaque
 	if err := json.Unmarshal([]byte(oldMarket), &body); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 		t.Errorf("the settings stay: %v", got["settings"])
 	}
 	if build["keyword"] == nil || build["keywords"] != nil || build["profile"] == nil || build["profiles"] != nil {
-		t.Errorf("the family is %v, want keyword and profile under their new names", build)
+		t.Errorf("the family is %v, want the fields keyword and profile", build)
 	}
 	for _, old := range []string{"mcp_servers", "server"} {
 		if _, ok := build[old]; ok {
@@ -157,8 +157,8 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 	}
 }
 
-// TestAMigratedNodeHoldsToTheSchema (D-SCH-5): a node of either earlier form holds to the kind's schema once a person
-// has added what it never said.
+// TestAMigratedNodeHoldsToTheSchema (D-SCH-5): a node of either earlier form holds to the kind's schema with the
+// fields a person adds.
 func TestAMigratedNodeHoldsToTheSchema(t *testing.T) {
 	validator, err := sdk.NewSchemaValidator(schema, "schema")
 	if err != nil {
@@ -187,13 +187,14 @@ func TestAMigratedNodeHoldsToTheSchema(t *testing.T) {
 		}
 		maps.Copy(got, spec.Opaque{"imprint": "shop", "caption": "Shop", "keeper": "k", "codebase": "o/shop", "license": "MIT"})
 		if err := validator.Validate("#Marketplace", got); err != nil {
-			t.Errorf("the new node does not hold: %v", err)
+			t.Errorf("the migrated node does not hold: %v", err)
 		}
 	}
 }
 
-// TestTheMigrationLeavesANewBodyAlone: a body that has the new fields comes back as it is, with no change.
-func TestTheMigrationLeavesANewBodyAlone(t *testing.T) {
+// TestTheMigrationLeavesABodyOfTheSchemaAlone: a body of the fields #Marketplace declares comes back as it is, with no
+// change.
+func TestTheMigrationLeavesABodyOfTheSchemaAlone(t *testing.T) {
 	body := spec.Opaque{"description": "d", "imprint": "shop", "family": map[string]any{"build": map[string]any{"bundle": "b"}}}
 	got, change := migrateBody(body)
 	if len(change) != 0 || !reflect.DeepEqual(got, body) {
@@ -243,7 +244,7 @@ func TestTheMigrationLeavesTheRootKeywordsAlone(t *testing.T) {
 	}
 }
 
-// TestTheMigrationNamesAMergeOnce (C3): a rename whose new field is already there says the merge once.
+// TestTheMigrationNamesAMergeOnce (C3): a body that has both `name` and `imprint` gets one line for the two, the merge.
 func TestTheMigrationNamesAMergeOnce(t *testing.T) {
 	_, change := migrateBody(spec.Opaque{"name": "new", "imprint": "kept"})
 	if !slices.Contains(change, "name merged into imprint") || slices.Contains(change, "name -> imprint") {
@@ -251,9 +252,9 @@ func TestTheMigrationNamesAMergeOnce(t *testing.T) {
 	}
 }
 
-// TestTheMigrationMergesFamiliesAndKeepsWhatIsThere (D-SCH-5): the `families` form merges into a `family` that is
-// already there, a name in both keeps the `family` one, an existing `mcp_server` row is not replaced by an earlier
-// field's, and settings that hold only a removed field go with it.
+// TestTheMigrationMergesFamiliesAndKeepsWhatIsThere (D-SCH-5): `families` merges into the `family` of the same
+// body, a name in both keeps the `family` one, a row of `mcp_server` stays before one of `mcp_servers` or `server`, and
+// settings of nothing but `source_path` are taken out whole.
 func TestTheMigrationMergesFamiliesAndKeepsWhatIsThere(t *testing.T) {
 	body := spec.Opaque{
 		"families": map[string]any{"a": map[string]any{"profiles": []any{"user"}}, "b": map[string]any{}},

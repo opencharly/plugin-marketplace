@@ -88,8 +88,8 @@ func write(dir string, files map[string]string) (params.MarketplaceGenerated, er
 }
 
 // generated reads the files an earlier run wrote: those at the corpus's fixed paths, each page with the banner, and
-// the manifests of each directory that holds such a page. A family always has a page, so one that is no longer declared
-// is found too. A name with a leading dot is no family's (#Name).
+// the manifests of each directory that holds such a page. A family always has a page, so one the
+// marketplace does not declare is found too. A name with a leading dot is no family's (#Name).
 func generated(root *os.Root) (map[string]string, error) {
 	files := map[string]string{}
 	add := func(at string, ours func(string) bool) error {

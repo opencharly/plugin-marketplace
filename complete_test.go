@@ -151,7 +151,7 @@ func put(t *testing.T, dir string, files map[string]string) {
 }
 
 // A plugin of a person stays whatever the catalog at the root names: before the first run, and in the run that removes
-// a family beside it. A page that quotes the banner is still the person's.
+// a family beside it. A page that quotes the banner is the person's too.
 func TestAPluginOfAPersonStays(t *testing.T) {
 	quoted := "---\nname: own\n---\n\nEach page starts with:\n\n" + banner + "\n"
 	own := map[string]string{
@@ -255,7 +255,7 @@ func TestAFileThatCannotBeReadEndsTheRun(t *testing.T) {
 }
 
 // The migration of values of another type: what is no map or list stays for the loader to name, and a server without
-// a usable target is left out. The body it is given stays as it was.
+// a usable target is left out. The body it is given is not changed.
 func TestTheMigrationOfOddValues(t *testing.T) {
 	for old, want := range map[string]string{
 		`{"families": ["a"], "settings": "s", "family": "f"}`:                   `{"families": ["a"], "settings": "s", "family": "f"}`,
@@ -281,7 +281,7 @@ func TestTheMigrationOfOddValues(t *testing.T) {
 			t.Errorf("%s\nbecomes %v, want %v; the change is %q", old, got, wanted, change)
 		}
 		if _, ok := before["families"]; ok && !reflect.DeepEqual(body, before) {
-			t.Errorf("%s\nis now %v", old, body)
+			t.Errorf("%s\nchanged to %v", old, body)
 		}
 	}
 }

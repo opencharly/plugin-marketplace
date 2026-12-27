@@ -168,8 +168,8 @@ func (f family) servers() object {
 	return out
 }
 
-// markdown is the page's file as its author wrote it, with the banner below its frontmatter. An agent
-// definition's frontmatter gets the model and the tools its node gives.
+// markdown is the page's file with the banner below its frontmatter, and without empty lines around its text. An
+// agent definition's frontmatter gets the model and the tools its node gives.
 func (p page) markdown() (string, error) {
 	rest, ok := strings.CutPrefix(p.text, "---\n")
 	front, body, closed := strings.Cut(rest, "\n---\n")
