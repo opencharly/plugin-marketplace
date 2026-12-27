@@ -250,3 +250,54 @@ func TestTheMigrationNamesAMergeOnce(t *testing.T) {
 		t.Errorf("the change is %v, want the merge named once", change)
 	}
 }
+
+// TestTheMigrationMergesFamiliesAndKeepsWhatIsThere (D-SCH-5): the `families` form merges into a `family` that is
+// already there, a name in both keeps the `family` one, an existing `mcp_server` row is not replaced by a retired
+// field's, and settings that hold only a removed field go with it.
+func TestTheMigrationMergesFamiliesAndKeepsWhatIsThere(t *testing.T) {
+	body := spec.Opaque{
+		"families": map[string]any{"a": map[string]any{"profiles": []any{"user"}}, "b": map[string]any{}},
+		"family":   map[string]any{"a": map[string]any{"bundle": "kept"}},
+		"settings": map[string]any{"source_path": "./plugins"},
+	}
+	got, change := migrateBody(body)
+	family, _ := got["family"].(map[string]any)
+	a, _ := family["a"].(map[string]any)
+	b, _ := family["b"].(map[string]any)
+	if a["bundle"] != "kept" || a["profile"] != nil || b["bundle"] != "charly-b" {
+		t.Errorf("the families are %v", family)
+	}
+	if _, ok := got["settings"]; ok {
+		t.Errorf("empty settings stay: %v", got["settings"])
+	}
+	if !slices.Contains(change, "families merged into family") || !slices.Contains(change, "settings.source_path removed") {
+		t.Errorf("the change is %v", change)
+	}
+
+	servers := spec.Opaque{"family": map[string]any{"a": map[string]any{
+		"mcp_server":  map[string]any{"one": map[string]any{"url": "https://new"}},
+		"mcp_servers": map[string]any{"one": map[string]any{"url": "https://old"}, "two": map[string]any{"command": "c"}},
+		"server": map[string]any{
+			"one":   map[string]any{"argv": map[string]any{"argv": []any{"old"}}},
+			"three": map[string]any{"argv": map[string]any{"argv": []any{"t"}}},
+			"four":  map[string]any{"argv": []any{"p", "q"}},
+			"five":  map[string]any{"url": "https://plain"},
+		},
+	}}}
+	migrated, _ := migrateBody(servers)
+	fam, _ := migrated["family"].(map[string]any)
+	a, _ = fam["a"].(map[string]any)
+	rows, _ := a["mcp_server"].(map[string]any)
+	for name, want := range map[string]string{
+		"one":   `{"url":"https://new"}`,
+		"two":   `{"command":"c"}`,
+		"three": `{"command":"t"}`,
+		"four":  `{"arg":["q"],"command":"p"}`,
+		"five":  `{"url":"https://plain"}`,
+	} {
+		raw, _ := json.Marshal(rows[name])
+		if string(raw) != want {
+			t.Errorf("the server %s is %s, want %s", name, raw, want)
+		}
+	}
+}

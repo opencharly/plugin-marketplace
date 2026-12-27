@@ -322,3 +322,104 @@ func TestAFamilyManifestOfAPersonIsRefused(t *testing.T) {
 		t.Errorf("a page was written beside the refusal: %v", err)
 	}
 }
+
+// TestAHostQualifiedCodebaseIsItsOwnAddress (D-REF-3): a repository on another host is its own https address, not
+// github.com's.
+func TestAHostQualifiedCodebaseIsItsOwnAddress(t *testing.T) {
+	l := load{spec.NodeSet{}, map[spec.Digest]string{}}
+	l.add(t, "shop", "marketplace", strings.Replace(market, `"o/shop"`, `"gitlab.example/o/shop"`, 1), nil)
+	l.skill(t, "own-skill", "core", "own", "Own.")
+	l.skill(t, "box.new-skill", "build", "new", "New.")
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{".claude-plugin/marketplace.json", "build/.claude-plugin/plugin.json"} {
+		if !strings.Contains(files[at], `"repository": "https://gitlab.example/o/shop"`) {
+			t.Errorf("%s has no address of the host: %s", at, files[at])
+		}
+	}
+}
+
+// TestAFamilyWithoutCaptionOrDescriptionFallsBackToItsBundle (D-VAL-28, D-KIND-6): Codex's manifest shows the
+// family's caption and description, or its bundle when the family gives none.
+func TestAFamilyWithoutCaptionOrDescriptionFallsBackToItsBundle(t *testing.T) {
+	files, err := newCorpus(newLoad(t).nodes, newLoad(t).content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for at, wants := range map[string][]string{
+		"build/.codex-plugin/plugin.json": {
+			`"displayName": "shop-build"`, `"shortDescription": "shop-build"`, `"longDescription": "shop-build"`,
+			`"defaultPrompt": [ "Use shop-build for this task." ]`,
+		},
+		"core/.codex-plugin/plugin.json": {`"displayName": "shop-core"`},
+	} {
+		codex := strings.Join(strings.Fields(files[at]), " ")
+		for _, want := range wants {
+			if !strings.Contains(codex, want) {
+				t.Errorf("%s has no %s: %s", at, want, files[at])
+			}
+		}
+	}
+}
+
+// TestAnAgentKeepsTheModelItsNodeGives (D-KIND-6): the frontmatter carries the model the node names, and `inherit`
+// when it names none.
+func TestAnAgentKeepsTheModelItsNodeGives(t *testing.T) {
+	l := newLoad(t)
+	l.add(t, "judge", "skill", `{"description": "d", "family": "core", "location": "a/judge.md", "agent": {"model": "opus", "tool": ["Bash"]}}`,
+		map[string]string{"a/judge.md": "---\nname: judge\n---\nJudge.\n"})
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := files["core/agents/judge.md"]; !strings.Contains(got, "model: opus\ntools: Bash\n") {
+		t.Errorf("the agent definition is %q, want the model its node names", got)
+	}
+}
+
+// TestAServerWithNoArgOrEnvIsJustItsCommand (D-LAW-1): an empty arg or env is not written into `.mcp.json`.
+func TestAServerWithNoArgOrEnvIsJustItsCommand(t *testing.T) {
+	l := load{spec.NodeSet{}, map[spec.Digest]string{}}
+	l.add(t, "shop", "marketplace", strings.Replace(market,
+		`"mcp_server": {"one": {"command": "charly", "arg": ["mcp", "serve"], "env": {"A": "b"}}, "two": {"url": "https://example.org/mcp"}}`,
+		`"mcp_server": {"plain": {"command": "plain", "arg": [], "env": {}}}`, 1), nil)
+	l.skill(t, "own-skill", "core", "own", "Own.")
+	l.skill(t, "box.new-skill", "build", "new", "New.")
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(strings.Fields(files["build/.mcp.json"]), " "), `{ "mcpServers": { "plain": { "command": "plain" } } }`; got != want {
+		t.Errorf("the .mcp.json is %s, want %s", got, want)
+	}
+}
+
+// TestASkillWithoutTriggerIsNotInTheDispatcher (D-KIND-6): a skill that names no trigger has no row in DISPATCHER.md.
+func TestASkillWithoutTriggerIsNotInTheDispatcher(t *testing.T) {
+	l := newLoad(t)
+	l.add(t, "quiet-skill", "skill", `{"description": "d", "family": "core", "location": "s/quiet/SKILL.md"}`,
+		map[string]string{"s/quiet/SKILL.md": "---\nname: quiet\n---\nQuiet.\n"})
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(files["DISPATCHER.md"], "shop-core:quiet") {
+		t.Errorf("the dispatcher names a skill without a trigger: %s", files["DISPATCHER.md"])
+	}
+}
+
+// TestAnAgentFileWithToolsIsRefused (D-KIND-6): the frontmatter of an agent definition names neither `model:` nor
+// `tools:`; the node gives both.
+func TestAnAgentFileWithToolsIsRefused(t *testing.T) {
+	l := load{spec.NodeSet{}, map[spec.Digest]string{}}
+	l.add(t, "shop", "marketplace", market, nil)
+	l.skill(t, "own-skill", "core", "own", "Own.")
+	l.skill(t, "box.new-skill", "build", "new", "New.")
+	l.add(t, "judge", "skill", `{"description": "d", "family": "core", "location": "a/judge.md", "agent": {}}`,
+		map[string]string{"a/judge.md": "---\nname: judge\ntools: Bash\n---\nJudge.\n"})
+	if _, err := newCorpus(l.nodes, l.content); err == nil || !strings.Contains(err.Error(), `frontmatter of a/judge.md has "tools:"`) {
+		t.Errorf("got %v, want the tools: frontmatter refused", err)
+	}
+}

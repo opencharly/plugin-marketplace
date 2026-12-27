@@ -188,8 +188,8 @@ func oldServers(old any) map[string]any {
 	return rows
 }
 
-// serverRows turns the retired `server` field of a family into `mcp_server` rows: each one a url, or a command with
-// its arguments.
+// serverRows turns the retired `server` field of a family into `mcp_server` rows: each one a url or an argv, written
+// plain or nested under its word, as the two retired forms had them.
 func serverRows(old map[string]any) map[string]any {
 	rows := map[string]any{}
 	for name, raw := range old {
