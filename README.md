@@ -3,12 +3,12 @@
 Publishes the skills of an [OpenCharly](https://github.com/opencharly/charly) project and of the
 projects it imports as one marketplace, which Claude Code, Codex and pi install from.
 
-It serves two words:
+It serves the one word `marketplace`, in two roles:
 
-| Word | What it is |
+| Role | What it is |
 |---|---|
 | the kind `marketplace` | says what the marketplace is called, who keeps it, and which families of skills it has |
-| the command `charly marketplace generate` | writes the marketplace's files into the project |
+| the command `charly marketplace`, subcommand `generate` | writes the marketplace's files into the project |
 
 The plugin is part of the `charly` binary, so there is nothing to install.
 

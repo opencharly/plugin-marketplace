@@ -28,5 +28,5 @@ import "github.com/opencharly/spec/schema"
 	profile?:     [...or(_profileWord)] & list.UniqueItems()
 }
 
-_profile:     {developer: {}, user: {}, container: {}}
+_profile:     {developer: {}, user: {}, container: {}} @vocab(marketplace)
 _profileWord: [for w, _ in _profile {w}]
