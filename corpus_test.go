@@ -54,8 +54,7 @@ const market = `{
 	"settings": {"enabled_family": ["build"]},
 	"family": {
 		"build": {"bundle": "shop-build", "category": "development", "profile": ["user"],
-			"mcp_server": {"one": {"command": "charly", "arg": ["mcp"]}, "two": {"url": "https://example.org/mcp"}},
-			"server": {"three": {"argv": ["tool", "serve"]}}},
+			"mcp_server": {"one": {"command": "charly", "arg": ["mcp", "serve"], "env": {"A": "b"}}, "two": {"url": "https://example.org/mcp"}}},
 		"core": {"bundle": "shop-core", "category": "development"}
 	}
 }`
@@ -103,9 +102,9 @@ func TestTheManifestsSayWhatTheMarketplaceSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, test := range []struct{ file, want string }{
-		{"build/.mcp.json", `"args": [ "mcp" ], "command": "charly"`},
+		{"build/.mcp.json", `"args": [ "mcp", "serve" ], "command": "charly"`},
+		{"build/.mcp.json", `"env": { "A": "b" }`},
 		{"build/.mcp.json", `"type": "http", "url": "https://example.org/mcp"`},
-		{"build/.mcp.json", `"args": [ "serve" ], "command": "tool"`},
 		{"build/.claude-plugin/plugin.json", `"mcpServers": "./.mcp.json", "name": "shop-build", "repository": "https://github.com/o/shop"`},
 		{".claude-plugin/marketplace.json", `"name": "shop", "owner": { "name": "k" }`},
 		{".agents/plugins/marketplace.json", `"name": "shop-build", "policy": { "authentication": "ON_INSTALL", "installation": "INSTALLED_BY_DEFAULT" }`},

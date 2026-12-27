@@ -18,25 +18,15 @@ import "github.com/opencharly/spec/schema"
 
 #MarketplaceSettings: {enabled_family?: schema.#NameSet} // the families a harness enables, by key
 
-// #McpServerRow — one entry of a family's `.mcp.json`: the server's own launch spec.
-#McpServerRow: {command?: schema.#Text, arg?: schema.#TextSet, env?: {[schema.#EnvName]: schema.#Text}, url?: schema.#Url}
-
 #MarketplaceFamily: {
-	bundle!:      schema.#Name              // D-KIND-6: the family as a harness installs it: the first segment of `/<bundle>:<moniker>`
-	caption?:     schema.#Text              // the words a harness shows for the family
+	bundle!:      schema.#Name // D-KIND-6: the family as a harness installs it: the first segment of `/<bundle>:<moniker>`
+	caption?:     schema.#Text // the words a harness shows for the family
 	category:     *"development" | schema.#SkillCategoryWord
-	mcp_server?:  {[schema.#Name]: #McpServerRow}
+	mcp_server?:  {[schema.#Name]: schema.#McpServer} // D-LAW-1: the MCP servers the family ships to a harness, by the contract's one shape
 	description?: schema.#Text
 	keyword?:     schema.#TextSet
 	profile?:     [...or(_profileWord)] & list.UniqueItems()
-	server?:      {[schema.#Name]: #Server} // the MCP servers the family ships to a harness
 }
 
 _profile:     {developer: {}, user: {}, container: {}}
 _profileWord: [for w, _ in _profile {w}]
-
-#ServerAlt: {
-	url:  {url!: schema.#Url}
-	argv: {argv!: [...schema.#Text]}
-}
-#Server: or([for _, a in #ServerAlt {a}])

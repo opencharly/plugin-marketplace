@@ -49,40 +49,15 @@ type MarketplaceFamily struct {
 
 	Category spec.SkillCategoryWord `yaml:"category,omitempty" json:"category,omitempty"`
 
-	Mcp_server map[string]McpServerRow `yaml:"mcp_server,omitempty" json:"mcp_server,omitempty"`
+	Mcp_server map[string]spec.McpServer `yaml:"mcp_server,omitempty" json:"mcp_server,omitempty"`
 
 	Description spec.Text `yaml:"description,omitempty" json:"description,omitempty"`
 
 	Keyword spec.TextSet `yaml:"keyword,omitempty" json:"keyword,omitempty"`
 
 	Profile []string `yaml:"profile,omitempty" json:"profile,omitempty"`
-
-	Server map[string]Server `yaml:"server,omitempty" json:"server,omitempty"`
 }
-
-// #McpServerRow — one entry of a family's `.mcp.json`: the server's own launch spec.
-type McpServerRow struct {
-	Command spec.Text `yaml:"command,omitempty" json:"command,omitempty"`
-
-	Arg spec.TextSet `yaml:"arg,omitempty" json:"arg,omitempty"`
-
-	Env map[string]spec.Text `yaml:"env,omitempty" json:"env,omitempty"`
-
-	Url spec.Url `yaml:"url,omitempty" json:"url,omitempty"`
-}
-
-type Server map[string]any
 
 type MarketplaceSettings struct {
 	Enabled_family spec.NameSet `yaml:"enabled_family,omitempty" json:"enabled_family,omitempty"`
-}
-
-type ServerAlt struct {
-	Url struct {
-		Url spec.Url `yaml:"url,omitempty" json:"url"`
-	} `yaml:"url,omitempty" json:"url"`
-
-	Argv struct {
-		Argv []spec.Text `yaml:"argv,omitempty" json:"argv"`
-	} `yaml:"argv,omitempty" json:"argv"`
 }

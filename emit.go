@@ -55,10 +55,7 @@ func emit(m params.Marketplace, families []family) (map[string]string, error) {
 		profiles[word] = []spec.Name{}
 	}
 	for _, f := range families {
-		servers, failed := f.servers()
-		if failed != nil {
-			return nil, failed
-		}
+		servers := f.servers()
 		ofClaude, ofCodex := claudePlugin(m, f), codexPlugin(m, f)
 		if len(servers) > 0 {
 			add(path.Join(f.key, ".mcp.json"), object{"mcpServers": servers})
@@ -84,9 +81,11 @@ func emit(m params.Marketplace, families []family) (map[string]string, error) {
 		}
 		for _, p := range f.pages {
 			at := p.file(f.key)
-			if files[at], failed = p.markdown(); failed != nil {
-				return nil, fmt.Errorf("%s: %w", p.node, failed)
+			text, pageErr := p.markdown()
+			if pageErr != nil {
+				return nil, fmt.Errorf("%s: %w", p.node, pageErr)
 			}
+			files[at] = text
 			if p.agent {
 				continue
 			}
@@ -145,34 +144,28 @@ func address(repo spec.Repo) string {
 	return "https://" + string(repo)
 }
 
-// servers are the MCP servers of the family as `.mcp.json` has them.
-func (f family) servers() (object, error) {
+// servers are the MCP servers of the family as `.mcp.json` has them. A server is the contract's
+// #McpServer: a command the harness starts, with its arg and env, or a url it reaches (D-LAW-1).
+func (f family) servers() object {
 	out := object{}
 	for name, row := range f.Mcp_server {
-		server := object{}.set("command", string(row.Command)).list("args", row.Arg).set("url", string(row.Url))
-		if row.Url != "" {
-			server["type"] = "http"
+		server := object{}
+		if command, ok := row["command"].(string); ok {
+			server["command"] = command
+			if arg, ok := row["arg"].([]any); ok && len(arg) > 0 {
+				server["args"] = arg
+			}
+			if env, ok := row["env"].(map[string]any); ok && len(env) > 0 {
+				server["env"] = env
+			}
 		}
-		if len(row.Env) > 0 {
-			server["env"] = row.Env
+		if url, ok := row["url"].(string); ok {
+			server["type"] = "http"
+			server["url"] = url
 		}
 		out[name] = server
 	}
-	for name, server := range f.Server {
-		if _, ok := out[name]; ok {
-			return nil, fmt.Errorf("the family %s has two MCP servers %s, in mcp_server and in server", f.key, name)
-		}
-		if url, ok := server["url"]; ok {
-			out[name] = object{"type": "http", "url": url}
-			continue
-		}
-		argv, _ := server["argv"].([]any)
-		if len(argv) == 0 {
-			return nil, fmt.Errorf("the family %s has an MCP server %s without a command", f.key, name)
-		}
-		out[name] = object{"command": argv[0], "args": argv[1:]}
-	}
-	return out, nil
+	return out
 }
 
 // markdown is the page's file as its author wrote it, with the banner below its frontmatter. An agent
