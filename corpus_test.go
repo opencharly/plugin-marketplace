@@ -135,6 +135,9 @@ func TestAPageBringsItsReferencesAndAnAgentItsModel(t *testing.T) {
 	if got, want := files["core/agents/judge.md"], "---\nname: judge\nmodel: inherit\ntools: Bash, Read\n---\n\n"+banner+"\n\nJudge.\n"; got != want {
 		t.Errorf("the agent definition is %q, want %q", got, want)
 	}
+	if index := files[".well-known/skills/index.json"]; !strings.Contains(index, `"name": "ref"`) || strings.Contains(index, `"judge"`) {
+		t.Errorf("the index is %s, want the skill ref and no agent definition", index)
+	}
 }
 
 func TestACorpusThatCannotBeWrittenIsAnError(t *testing.T) {
@@ -145,10 +148,18 @@ func TestACorpusThatCannotBeWrittenIsAnError(t *testing.T) {
 	}{
 		"two pages of one name": {func(l load) { l.skill(t, "mid.other", "build", "new", "x") },
 			"box.new-skill and mid.other are both build/skills/new/SKILL.md"},
-		"a family nobody declares":  {func(l load) { l.skill(t, "x", "gone", "x", "x") }, "x: the marketplace has no family gone"},
-		"a family without a page":   {func(l load) { delete(l.nodes, "own-skill") }, "the family core has no skill"},
-		"no marketplace":            {func(l load) { delete(l.nodes, "shop") }, "this one has 0"},
-		"two marketplaces":          {func(l load) { l.add(t, "store", "marketplace", market, nil) }, "this one has 2: shop, store"},
+		"a family nobody declares": {func(l load) { l.skill(t, "x", "gone", "x", "x") }, "x: the marketplace has no family gone"},
+		"a family without a page":  {func(l load) { delete(l.nodes, "own-skill") }, "the family core has no skill"},
+		"no marketplace":           {func(l load) { delete(l.nodes, "shop") }, "this one has 0"},
+		"two marketplaces":         {func(l load) { l.add(t, "store", "marketplace", market, nil) }, "this one has 2: shop, store"},
+		"a reference in a directory": {func(l load) {
+			l.add(t, "bad", "skill", `{"description": "d", "family": "core", "location": "s/bad/SKILL.md"}`, map[string]string{
+				"s/bad/SKILL.md": "---\nname: bad\n---\nX.\n", "s/bad/references/sub/x.md": "X.\n"})
+		}, "s/bad/references/sub/x.md is no <stem>.md file"},
+		"a reference that is no Markdown": {func(l load) {
+			l.add(t, "bad", "skill", `{"description": "d", "family": "core", "location": "s/bad/SKILL.md"}`, map[string]string{
+				"s/bad/SKILL.md": "---\nname: bad\n---\nX.\n", "s/bad/references/x.txt": "X.\n"})
+		}, "s/bad/references/x.txt is no <stem>.md file"},
 		"a file core does not give": {func(l load) { delete(l.text, "own-skill s/own/SKILL.md") }, "the store has no"},
 		"a node without its file": {func(l load) { l.add(t, "judge", "skill", agent, nil) },
 			"judge: core gave no text for a/judge.md"},
@@ -259,6 +270,30 @@ func TestAPluginOfAPersonStays(t *testing.T) {
 	}
 	if raw, err := os.ReadFile(own); err != nil || string(raw) != "mine" {
 		t.Errorf("the file is %q and %v", raw, err)
+	}
+}
+
+// TestAMalformedCatalogIsOverwritten (C1): the catalog at the root is the command's own; one that is no JSON names no
+// family and the run overwrites it.
+func TestAMalformedCatalogIsOverwritten(t *testing.T) {
+	dir, l := t.TempDir(), newLoad(t)
+	at := filepath.Join(dir, ".claude-plugin/marketplace.json")
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at, []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := newCorpus(l.nodes, l.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := write(dir, files)
+	if err != nil || len(done.Removed) != 0 || !slices.Contains(done.Written, ".claude-plugin/marketplace.json") {
+		t.Errorf("the run answers %+v and %v", done, err)
+	}
+	if raw, err := os.ReadFile(at); err != nil || string(raw) == "not json" {
+		t.Errorf("the catalog is %q and %v, want it rewritten", raw, err)
 	}
 }
 

@@ -2,11 +2,14 @@ package marketplace
 
 import (
 	"encoding/json"
+	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/plugintest"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
@@ -17,12 +20,74 @@ import (
 // oldMarket is a marketplace node as the retired schema wrote it: `name`, `families`, `keywords`, `profiles`, a list
 // of `mcp_servers` and the `server` map of the later schema.
 const oldMarket = `{
-	"name": "example-shop", "description": "d", "caption": "Shop", "keeper": "k", "codebase": "o/shop", "license": "MIT",
-	"settings": {"source_path": "./plugins"},
-	"families": {"build": {"keywords": ["a"], "profiles": ["user"],
-		"mcp_servers": [{"name": "one", "type": "stdio", "command": "charly", "args": ["mcp", "serve"]},
-			{"name": "two", "type": "http", "url": "https://example.org/mcp"}],
-		"server": {"three": {"argv": {"argv": ["tool", "serve"]}}, "four": {"url": {"url": "https://example.org/x"}}, "five": {}}}}
+	"name": "example-shop",
+	"version": "3.1.0",
+	"description": "d",
+	"caption": "Shop",
+	"keeper": "k",
+	"codebase": "o/shop",
+	"license": "MIT",
+	"settings": {
+		"source_path": "./plugins"
+	},
+	"families": {
+		"build": {
+			"version": "1.2.3",
+			"keywords": [
+				"a"
+			],
+			"profiles": [
+				"user"
+			],
+			"mcp_servers": [
+				{
+					"name": "one",
+					"type": "stdio",
+					"command": "charly",
+					"args": [
+						"mcp",
+						"serve"
+					]
+				},
+				{
+					"name": "two",
+					"type": "http",
+					"url": "https://example.org/mcp"
+				}
+			],
+			"server": {
+				"three": {
+					"argv": {
+						"argv": [
+							"tool",
+							"serve"
+						]
+					}
+				},
+				"four": {
+					"url": {
+						"url": "https://example.org/x"
+					}
+				},
+				"five": {}
+			}
+		},
+		"other": {
+			"mcp_servers": {
+				"six": {
+					"type": "http",
+					"url": "https://example.org/six"
+				},
+				"seven": {
+					"type": "stdio",
+					"command": "tool",
+					"args": [
+						"s"
+					]
+				}
+			}
+		}
+	}
 }`
 
 // TestTheMigrationRewritesTheOldFields (D-SCH-5): the fields DESIGN removed or renamed are rewritten, each rewrite is
@@ -33,11 +98,14 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, change := migrateBody(body)
-	if got["imprint"] != "example-shop" || got["name"] != nil || got["families"] != nil || got["family"] == nil {
+	if got["imprint"] != "example-shop" || got["name"] != nil || got["version"] != nil || got["families"] != nil || got["family"] == nil {
 		t.Fatalf("the node is %v", got)
 	}
 	family, _ := got["family"].(map[string]any)
 	build, _ := family["build"].(map[string]any)
+	if _, ok := build["version"]; ok {
+		t.Errorf("the family keeps its version: %v", build)
+	}
 	if build["bundle"] != "charly-build" {
 		t.Errorf("the family's bundle is %v, want charly-build", build["bundle"])
 	}
@@ -67,14 +135,60 @@ func TestTheMigrationRewritesTheOldFields(t *testing.T) {
 			t.Errorf("the server %s is %s, want %s", name, raw, want)
 		}
 	}
-	for _, want := range []string{"name -> imprint", "families -> family", "settings.source_path removed", "family.build: bundle = charly-build", "family.build: keywords -> keyword", "family.build: mcp_servers -> mcp_server", "family.build: server -> mcp_server"} {
+	for _, want := range []string{"name -> imprint", "version removed", "families -> family", "settings.source_path removed", "family.build: version removed", "family.build: bundle = charly-build", "family.build: keywords -> keyword", "family.build: mcp_servers -> mcp_server", "family.build: server -> mcp_server", "family.other: mcp_servers -> mcp_server"} {
 		if !slices.ContainsFunc(change, func(s string) bool { return strings.Contains(s, want) }) {
 			t.Errorf("the change names no %q: %v", want, change)
+		}
+	}
+	other, _ := family["other"].(map[string]any)
+	if other["bundle"] != "charly-other" || other["mcp_servers"] != nil {
+		t.Errorf("the other family is %v", other)
+	}
+	otherServers, _ := other["mcp_server"].(map[string]any)
+	for name, want := range map[string]string{"six": `{"url":"https://example.org/six"}`, "seven": `{"arg":["s"],"command":"tool"}`} {
+		raw, _ := json.Marshal(otherServers[name])
+		if string(raw) != want {
+			t.Errorf("the map-form server %s is %s, want %s", name, raw, want)
 		}
 	}
 	again, none := migrateBody(got)
 	if len(none) != 0 || !reflect.DeepEqual(again, got) {
 		t.Errorf("the second run changed %v: %v", none, again)
+	}
+}
+
+// TestAMigratedNodeHoldsToTheSchema (D-SCH-5): a node of either earlier form holds to the kind's schema once a person
+// has added what it never said.
+func TestAMigratedNodeHoldsToTheSchema(t *testing.T) {
+	validator, err := sdk.NewSchemaValidator(schema, "schema")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for old, want := range map[string]string{
+		`{"name": "shop", "version": "1.0.0", "description": "d",
+			"settings": {"enabled_plugins": ["charly-build@shop"], "source_path": "./plugins", "hooks": ["h"]},
+			"families": {"build": {"category": "commands", "version": "1.0.0", "keywords": ["a"], "profiles": ["user"]}, "plain": {}}}`: `{"imprint": "shop", "description": "d", "settings": {"enabled_family": ["build"]}, "family": {
+				"build": {"bundle": "charly-build", "category": "commands", "keyword": ["a"], "profile": ["user"]},
+				"plain": {"bundle": "charly-plain", "category": "images"}}}`,
+		`{"description": "d", "settings": {"enabled_plugin": ["build"]}, "family": {"build": {
+			"mcp_server": {"one": {"url": "https://example.org/one"}}, "server": {"two": {"argv": ["tool", "serve"]}}}}}`: `{"description": "d", "settings": {"enabled_family": ["build"]}, "family": {"build": {"bundle": "charly-build",
+				"mcp_server": {"one": {"url": "https://example.org/one"}, "two": {"command": "tool", "arg": ["serve"]}}}}}`,
+	} {
+		var body, wanted spec.Opaque
+		if err := errors.Join(json.Unmarshal([]byte(old), &body), json.Unmarshal([]byte(want), &wanted)); err != nil {
+			t.Fatal(err)
+		}
+		got, change := migrateBody(body)
+		if !reflect.DeepEqual(got, wanted) {
+			t.Errorf("the node is\n%v, want\n%v\nand the change %v", got, wanted, change)
+		}
+		if again, none := migrateBody(got); len(none) != 0 || !reflect.DeepEqual(again, got) {
+			t.Errorf("the second run changed %v: %v", none, again)
+		}
+		maps.Copy(got, spec.Opaque{"imprint": "shop", "caption": "Shop", "keeper": "k", "codebase": "o/shop", "license": "MIT"})
+		if err := validator.Validate("#Marketplace", got); err != nil {
+			t.Errorf("the new node does not hold: %v", err)
+		}
 	}
 }
 
@@ -117,5 +231,22 @@ func TestThePluginAnswersMigrate(t *testing.T) {
 	bad, _ := json.Marshal(map[string]any{"identity": "shop", "body": map[string]any{}, "referrer": []any{}, "nonsense": true})
 	if _, err := plugin.Migrate(t.Context(), &pb.MigrateInput{Migrate: bad}); status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "nonsense: field not allowed") {
 		t.Errorf("a message that is no #MigrateInput: %v", err)
+	}
+}
+
+// TestTheMigrationLeavesTheRootKeywordsAlone (C3): `keyword` and `profile` live in a family only; a root `keywords`
+// is not a field of #Marketplace in any form, so the migration writes one nowhere.
+func TestTheMigrationLeavesTheRootKeywordsAlone(t *testing.T) {
+	got, change := migrateBody(spec.Opaque{"keywords": []any{"k"}, "profiles": []any{"user"}})
+	if _, ok := got["keyword"]; ok || len(change) != 0 {
+		t.Errorf("the migration wrote %v with %v, want the root fields untouched", got, change)
+	}
+}
+
+// TestTheMigrationNamesAMergeOnce (C3): a rename whose new field is already there says the merge once.
+func TestTheMigrationNamesAMergeOnce(t *testing.T) {
+	_, change := migrateBody(spec.Opaque{"name": "new", "imprint": "kept"})
+	if !slices.Contains(change, "name merged into imprint") || slices.Contains(change, "name -> imprint") {
+		t.Errorf("the change is %v, want the merge named once", change)
 	}
 }

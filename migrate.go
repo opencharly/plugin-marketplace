@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/opencharly/spec/callerror"
 	"github.com/opencharly/spec/climodel"
@@ -40,16 +41,18 @@ func (server) Migrate(_ context.Context, in *pb.MigrateInput) (*pb.MigrateOutput
 func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 	out := spec.Opaque(maps.Clone(body))
 	var change []string
-	for _, pair := range [][2]string{{"name", "imprint"}, {"keywords", "keyword"}, {"profiles", "profile"}} {
-		if v, ok := out[pair[0]]; ok {
-			delete(out, pair[0])
-			if _, taken := out[pair[1]]; !taken {
-				out[pair[1]] = v
-			} else {
-				change = append(change, fmt.Sprintf("%s merged into %s", pair[0], pair[1]))
-			}
-			change = append(change, pair[0]+" -> "+pair[1])
+	if v, ok := out["name"]; ok {
+		delete(out, "name")
+		if _, taken := out["imprint"]; taken {
+			change = append(change, "name merged into imprint")
+		} else {
+			out["imprint"] = v
+			change = append(change, "name -> imprint")
 		}
+	}
+	if _, ok := out["version"]; ok {
+		delete(out, "version")
+		change = append(change, "version removed")
 	}
 	if families, ok := out["families"].(map[string]any); ok {
 		delete(out, "families")
@@ -61,19 +64,35 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 			change = append(change, "families merged into family")
 		}
 		for name, f := range families {
-			if _, clash := family[name]; !clash {
-				family[name] = f
+			if _, clash := family[name]; clash {
+				continue
 			}
+			// The form with `families` took a family without a category for images; the default is development now.
+			if old, ok := f.(map[string]any); ok && old["category"] == nil {
+				old = maps.Clone(old)
+				old["category"], f = "images", old
+			}
+			family[name] = f
 		}
 		out["family"] = family
 	}
-	if settings, ok := out["settings"].(map[string]any); ok {
-		if _, ok := settings["source_path"]; ok {
-			delete(settings, "source_path")
-			change = append(change, "settings.source_path removed")
-			if len(settings) == 0 {
-				delete(out, "settings")
+	if old, ok := out["settings"].(map[string]any); ok {
+		settings := maps.Clone(old)
+		for _, field := range []string{"source_path", "hooks"} {
+			if _, ok := settings[field]; ok {
+				delete(settings, field)
+				change = append(change, "settings."+field+" removed")
 			}
+		}
+		for _, field := range []string{"enabled_plugins", "enabled_plugin"} {
+			if plugins, ok := settings[field].([]any); ok {
+				delete(settings, field)
+				settings["enabled_family"] = enabledFamilies(plugins)
+				change = append(change, "settings."+field+" -> enabled_family")
+			}
+		}
+		if out["settings"] = settings; len(settings) == 0 {
+			delete(out, "settings")
 		}
 	}
 	if family, ok := out["family"].(map[string]any); ok {
@@ -83,13 +102,19 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 				continue
 			}
 			migrated := maps.Clone(f)
+			if _, ok := migrated["version"]; ok {
+				delete(migrated, "version")
+				change = append(change, fmt.Sprintf("family.%s: version removed", name))
+			}
 			for _, pair := range [][2]string{{"keywords", "keyword"}, {"profiles", "profile"}} {
 				if v, ok := migrated[pair[0]]; ok {
 					delete(migrated, pair[0])
-					if _, taken := migrated[pair[1]]; !taken {
+					if _, taken := migrated[pair[1]]; taken {
+						change = append(change, fmt.Sprintf("family.%s: %s merged into %s", name, pair[0], pair[1]))
+					} else {
 						migrated[pair[1]] = v
+						change = append(change, fmt.Sprintf("family.%s: %s -> %s", name, pair[0], pair[1]))
 					}
-					change = append(change, fmt.Sprintf("family.%s: %s -> %s", name, pair[0], pair[1]))
 				}
 			}
 			if _, ok := migrated["bundle"]; !ok {
@@ -119,13 +144,32 @@ func migrateBody(body spec.Opaque) (spec.Opaque, []string) {
 	return out, change
 }
 
-// oldServers turns the retired `mcp_servers` field into `mcp_server` rows: a list of named servers, each one a url or
-// a command with its arguments, or a map of rows already.
+// enabledFamilies reads the families of the plugins a harness enabled, each once written `charly-<family>@<marketplace>`.
+func enabledFamilies(plugins []any) []any {
+	families := []any{}
+	for _, raw := range plugins {
+		plugin, _ := raw.(string)
+		plugin, _, _ = strings.Cut(plugin, "@")
+		families = append(families, strings.TrimPrefix(plugin, "charly-"))
+	}
+	return families
+}
+
+// oldServers turns the retired `mcp_servers` field into `mcp_server` rows: a list of named servers or a map of them,
+// each one a url or a command with its arguments.
 func oldServers(old any) map[string]any {
 	rows := map[string]any{}
 	switch v := old.(type) {
 	case map[string]any:
-		maps.Copy(rows, v)
+		for name, raw := range v {
+			entry, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if row, ok := serverRow(entry["url"], entry["command"], entry["args"]); ok {
+				rows[name] = row
+			}
+		}
 	case []any:
 		for _, item := range v {
 			entry, ok := item.(map[string]any)
