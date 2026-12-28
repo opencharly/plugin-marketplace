@@ -15,6 +15,7 @@ import (
 
 	"github.com/opencharly/plugin-marketplace/params"
 	"github.com/opencharly/sdk/plugintest"
+	"github.com/opencharly/spec/climodel"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
@@ -105,6 +106,10 @@ func (h *corpusHost) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, err
 		value.Content = &encoded
 	default:
 		return nil, fmt.Errorf("unexpected store key %s", in.GetGet())
+	}
+	// Core answers with a value of its definition, and so does this host (D-PROTO-6).
+	if err := climodel.ValidateGenerated("#StoreValue", value); err != nil {
+		return nil, err
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {

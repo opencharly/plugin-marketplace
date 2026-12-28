@@ -1,6 +1,7 @@
 package marketplace
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -31,12 +32,13 @@ func (l load) content(digest spec.Digest) (string, error) {
 // add puts a node with its files into the load.
 func (l load) add(t *testing.T, name, kind, body string, files map[string]string) {
 	t.Helper()
-	node := spec.LoadNode{Kind: spec.Word(kind), File: map[string]spec.Digest{}}
+	node := spec.LoadNode{Identity: spec.Ref(name), Kind: spec.Word(kind), Repo: "o/shop",
+		File: map[string]spec.Digest{}, Reference: map[string]spec.Ref{}}
 	if err := json.Unmarshal([]byte(body), &node.Body); err != nil {
 		t.Fatal(err)
 	}
 	for at, text := range files {
-		digest := spec.Digest(name + " " + at)
+		digest := spec.Digest(fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(text))))
 		node.File[at], l.text[digest] = digest, text
 	}
 	l.nodes[name] = node
@@ -160,7 +162,7 @@ func TestACorpusThatCannotBeWrittenIsAnError(t *testing.T) {
 			l.add(t, "bad", "skill", `{"description": "d", "family": "core", "location": "s/bad/SKILL.md"}`, map[string]string{
 				"s/bad/SKILL.md": "---\nname: bad\n---\nX.\n", "s/bad/references/x.txt": "X.\n"})
 		}, "s/bad/references/x.txt is no <stem>.md file"},
-		"a file core does not give": {func(l load) { delete(l.text, "own-skill s/own/SKILL.md") }, "the store has no"},
+		"a file core does not give": {func(l load) { delete(l.text, l.nodes["own-skill"].File["s/own/SKILL.md"]) }, "the store has no"},
 		"a node without its file": {func(l load) { l.add(t, "judge", "skill", agent, nil) },
 			"judge: core gave no text for a/judge.md"},
 		"no frontmatter": {func(l load) { l.add(t, "judge", "skill", agent, map[string]string{"a/judge.md": "Judge."}) },
