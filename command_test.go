@@ -159,3 +159,12 @@ func TestTheCommandPrintsWhatItWroteAndRemoved(t *testing.T) {
 		t.Errorf("the json form prints %+v, want files > 0, written files and the removed page", got)
 	}
 }
+
+// TestTheHostRefusesAnAnswerCoreCannotGive proves that a node of a test which breaks its definition fails that test.
+func TestTheHostRefusesAnAnswerCoreCannotGive(t *testing.T) {
+	host := &corpusHost{nodes: spec.NodeSet{"shop": {Kind: "marketplace"}}}
+	_, err := host.Get(context.Background(), &pb.GetInput{Get: []byte(`{"node":{"kind":["marketplace","skill"]}}`)})
+	if err == nil || !strings.Contains(err.Error(), "#StoreValue: node.shop.") {
+		t.Fatalf("the error is %v, want one that names the node", err)
+	}
+}
