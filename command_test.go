@@ -15,6 +15,7 @@ import (
 
 	"github.com/opencharly/plugin-marketplace/params"
 	"github.com/opencharly/sdk/plugintest"
+	"github.com/opencharly/spec/climodel"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
@@ -106,6 +107,10 @@ func (h *corpusHost) Get(_ context.Context, in *pb.GetInput) (*pb.GetOutput, err
 	default:
 		return nil, fmt.Errorf("unexpected store key %s", in.GetGet())
 	}
+	// Core answers with a value of its definition, and so does this host (D-PROTO-6).
+	if err := climodel.ValidateGenerated("#StoreValue", value); err != nil {
+		return nil, err
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
@@ -152,5 +157,14 @@ func TestTheCommandPrintsWhatItWroteAndRemoved(t *testing.T) {
 	}
 	if got.Files == 0 || len(got.Written) == 0 || len(got.Removed) != 1 || got.Removed[0] != "core/skills/gone/SKILL.md" {
 		t.Errorf("the json form prints %+v, want files > 0, written files and the removed page", got)
+	}
+}
+
+// TestTheHostRefusesAnAnswerCoreCannotGive proves that a node of a test which breaks its definition fails that test.
+func TestTheHostRefusesAnAnswerCoreCannotGive(t *testing.T) {
+	host := &corpusHost{nodes: spec.NodeSet{"shop": {Kind: "marketplace"}}}
+	_, err := host.Get(context.Background(), &pb.GetInput{Get: []byte(`{"node":{"kind":["marketplace","skill"]}}`)})
+	if err == nil || !strings.Contains(err.Error(), "#StoreValue: node.shop.") {
+		t.Fatalf("the error is %v, want one that names the node", err)
 	}
 }
