@@ -3,8 +3,8 @@ module github.com/opencharly/plugin-marketplace
 go 1.27.5
 
 require (
-	github.com/opencharly/sdk v0.2026362.1250
-	github.com/opencharly/spec v0.2026362.1306
+	github.com/opencharly/sdk v0.2026363.747
+	github.com/opencharly/spec v0.2026363.655
 	google.golang.org/grpc v1.86.0
 )
 
